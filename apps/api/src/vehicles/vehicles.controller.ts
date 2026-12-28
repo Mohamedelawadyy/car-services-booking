@@ -9,6 +9,7 @@ import {
   StaffOnly,
 } from '../access/auth.js';
 import { chassisSchema, engineSchema, plateSchema } from '../common/contacts.js';
+import { HistoryService } from './history.service.js';
 import { VehiclesService } from './vehicles.service.js';
 
 const id = { schema: z.uuid() };
@@ -34,11 +35,20 @@ const transferSchema = z.strictObject({ customerId: z.uuid() });
 @Controller('me/vehicles')
 @CustomerOnly()
 export class MyVehiclesController {
-  constructor(private readonly vehicles: VehiclesService) {}
+  constructor(
+    private readonly vehicles: VehiclesService,
+    private readonly history: HistoryService,
+  ) {}
 
   @Get()
   list(@CurrentCustomer() { customer }: CustomerActor) {
     return this.vehicles.listOwned(customer.id);
+  }
+
+  /** Visits, parts and warranties, also from before this owner. */
+  @Get(':id/history')
+  readHistory(@CurrentCustomer() { customer }: CustomerActor, @Param('id', id) vehicleId: string) {
+    return this.history.forOwner(customer.id, vehicleId);
   }
 
   @Post()
@@ -68,12 +78,22 @@ export class MyVehiclesController {
 /** Cars belong to no branch, so a permission in any branch is enough here. */
 @Controller('vehicles')
 export class VehiclesController {
-  constructor(private readonly vehicles: VehiclesService) {}
+  constructor(
+    private readonly vehicles: VehiclesService,
+    private readonly history: HistoryService,
+  ) {}
 
   @Get(':id')
   @StaffOnly('customers.view')
   read(@Param('id', id) vehicleId: string) {
     return this.vehicles.readFull(vehicleId);
+  }
+
+  /** Shows the reception what is still under warranty. */
+  @Get(':id/history')
+  @StaffOnly('customers.view')
+  readHistory(@Param('id', id) vehicleId: string) {
+    return this.history.read(vehicleId);
   }
 
   @Post(':id/verify')

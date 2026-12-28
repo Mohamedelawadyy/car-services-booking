@@ -27,6 +27,11 @@ import { CustomerAuthService } from './customers/customer-auth.service.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { MeController } from './customers/me.controller.js';
 import { HealthController } from './health.controller.js';
+import {
+  InvoicesController,
+  MyInvoicesController,
+} from './invoices/invoices.controller.js';
+import { InvoicesService } from './invoices/invoices.service.js';
 import { ChannelStore } from './otp/channel-store.js';
 import { ChannelSender, FirebaseVerifier } from './otp/channels.js';
 import { OtpService } from './otp/otp.service.js';
@@ -38,8 +43,17 @@ import { BusinessController, PublicConfigController } from './settings/business.
 import { StaffAuthController } from './staff/staff-auth.controller.js';
 import { RolesController, StaffController } from './staff/staff.controller.js';
 import { StaffService } from './staff/staff.service.js';
+import { PartsController, StockController, SuppliersController } from './stock/stock.controller.js';
+import { StockService } from './stock/stock.service.js';
+import { HistoryService } from './vehicles/history.service.js';
 import { MyVehiclesController, VehiclesController } from './vehicles/vehicles.controller.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
+import {
+  ArrivalController,
+  MyDecisionsController,
+  WorkOrdersController,
+} from './work-orders/work-orders.controller.js';
+import { WorkOrdersService } from './work-orders/work-orders.service.js';
 
 /** Says which fields are wrong, never what was in them. */
 const invalidInput = (
@@ -77,6 +91,14 @@ export class AppModule {
         VehiclesController,
         MyBookingsController,
         BookingsController,
+        MyDecisionsController,
+        ArrivalController,
+        WorkOrdersController,
+        MyInvoicesController,
+        InvoicesController,
+        PartsController,
+        SuppliersController,
+        StockController,
         BusinessController,
         OtpSettingsController,
       ],
@@ -106,6 +128,10 @@ export class AppModule {
         ServicesService,
         VehiclesService,
         BookingsService,
+        HistoryService,
+        StockService,
+        WorkOrdersService,
+        InvoicesService,
       ],
     };
   }

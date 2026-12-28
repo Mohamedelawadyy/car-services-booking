@@ -4,10 +4,11 @@ The server behind the customer app and the dashboard: NestJS, PostgreSQL and
 Prisma. Every buyer gets their own copy with their own database.
 
 Working now: customer sign-in with a code, staff sign-in, roles and
-permissions, settings, branches, services and prices, cars, and bookings. The
-tables for work orders, stock, invoices, warranties and complaints exist, but
-have no routes yet. So a booking can be made, moved, cancelled or marked as
-missed, but the visit itself cannot be recorded yet.
+permissions, settings, branches, services and prices, cars, bookings, work
+orders, stock, invoices, warranties and the history of each car.
+
+Not yet: complaints, ratings, notifications and maintenance reminders, reports,
+photos on a work order, and invoices as PDF files. Their tables exist.
 
 ## Run it on your machine
 
@@ -75,10 +76,25 @@ The apps show their own text for each `code`.
 | `GET POST /me/vehicles`, `PATCH DELETE /me/vehicles/:id` | customer | Own cars |
 | `GET /me/bookings/slots?branchId&day&serviceIds` | customer | Free times of a day |
 | `GET POST /me/bookings`, `GET /me/bookings/:id`, `POST …/reschedule`, `POST …/cancel` | customer | Own bookings |
+| `POST /me/bookings/:id/decisions` | customer | Agree to extra work, or refuse it |
+| `GET /me/invoices`, `GET /me/invoices/:id`, `GET /me/vehicles/:id/history` | customer | |
 | `GET /bookings?branchId&day`, `GET /bookings/:id` | `bookings.view` | A branch's day |
 | `POST /bookings`, `GET /bookings/slots`, `POST /bookings/:id/reschedule`, `…/cancel`, `…/no-show` | `bookings.manage` | Also for people who call |
 | `GET /customers?search`, `GET /customers/:id`, `GET /vehicles/:id` | `customers.view` | By name, phone, plate or chassis |
 | `POST /customers`, `POST /customers/:id/vehicles`, `POST /vehicles/:id/verify` | `bookings.manage` | |
+| `POST /bookings/:id/arrive` | `bookings.manage` | Opens the work order |
+| `GET /work-orders?branchId`, `GET /work-orders/:id` | `work_orders.view`, or the car's own technician | Cars in the branch now |
+| `POST /work-orders/:id/start`, `…/items`, `…/ready`, `PUT …/notes` | `work_orders.update` | |
+| `PUT …/technician`, `POST …/decisions`, `POST …/deliver` | also `work_orders.view` | For the reception, not the technician |
+| `POST /work-orders/:id/engine` | `vehicles.change_identity` | A new engine fitted here |
+| `POST /work-orders/:id/invoice`, `POST /invoices/:id/payments` | `invoices.issue` | |
+| `POST /invoices/:id/credit-notes`, `…/refunds`, any discount | `invoices.discount` | |
+| `GET /invoices?branchId&customerId&from&to`, `GET /invoices/:id` | `invoices.view` | |
+| `GET /stock?warehouseId&search&low`, `/stock/warehouses`, `/stock/movements`, `/stock/purchases`, `/stock/requests`, `/parts?search`, `/parts/:id/availability` | `stock.view` | Costs only with `stock.view_cost` |
+| `POST /stock/purchases`, `/stock/transfers`, `POST /stock/requests/:itemId/issue`, `…/return`, `…/reserve`, `…/release`, `/suppliers` | `stock.move` | |
+| `PUT /stock/purchases/:id/costs` | `stock.view_cost` | |
+| `POST /stock/adjustments`, `PUT /stock/warehouses/:id/parts/:id/alert` | `stock.adjust` | |
+| `POST /parts`, `PATCH /parts/:id` | `catalog.manage` | |
 | `PATCH /vehicles/:id`, `POST …/engine`, `POST …/transfer` | `vehicles.change_identity` | Fix numbers, record a new engine, change the owner |
 | `GET POST /services`, `PATCH /services/:id`, `PUT /services/:id/prices` | `catalog.manage` | Changes need it in every branch |
 | `GET POST /car-models`, `PATCH /car-models/:id` | `catalog.manage` | |
@@ -114,10 +130,25 @@ The apps show their own text for each `code`.
 - **Cars.** Owners may fix the chassis and engine numbers until the reception
   has checked them against the car. After that it takes
   `vehicles.change_identity`. Nobody sees who owned a car before them.
+- **Extra work** is held, done and charged only after the customer agrees. A
+  part that is not in stock never blocks the answer. It waits on the
+  storekeeper's list instead.
+- **Stock** changes only through `moveStock` in `src/stock/stock.ts`, which
+  writes the reason next to the quantity. The quantity goes down when the part
+  is handed over, not when it is agreed. A branch may draw from the main
+  warehouse, but not from another branch.
+- **Cost** is the average of the deliveries. Goods received without a cost come
+  in at the current average until the accountant enters it. Pieces issued before
+  that keep the cost they went out with.
+- **Invoices.** Prices include VAT, and the invoice shows it separately when the
+  center is registered. Numbers follow one another within the year. A car leaves
+  only when its invoice is paid in full, and its warranties start on that day.
+- **Locks.** A change to a visit or its invoice calls `lockWorkOrder` first.
+  Stock is locked after it, through `lockStock`.
 - **Accounts made by the reception** belong to the first person who signs in
   with that phone or email.
 - **Time zone.** Opening hours are in Cairo time (`src/common/time.ts`).
 - **Permanent records.** The database refuses to change or delete invoices,
-  stock movements and the audit log.
+  payments, credit notes, stock movements and the audit log.
 - **Constraints that Prisma cannot express** are in
   `prisma/migrations/*_constraints`.

@@ -529,6 +529,11 @@ model WorkOrderItem {
   warrantyDays Int            @default(0) @map("warranty_days")
   approval     ApprovalStatus @default(PENDING)
   decidedAt    DateTime?      @map("decided_at") @db.Timestamptz(3)
+  /// Parts only: how many wait in the warehouse, and how many the technician got.
+  reserved     Int            @default(0)
+  issued       Int            @default(0)
+  /// What one piece cost the center when it was issued.
+  unitCost     Decimal?       @map("unit_cost") @db.Decimal(12, 2)
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   workOrder   WorkOrder    @relation(fields: [workOrderId], references: [id])
@@ -781,6 +786,8 @@ model Payment {
   invoiceId    String        @map("invoice_id") @db.Uuid
   method       PaymentMethod
   amount       Decimal       @db.Decimal(12, 2)
+  /// Money given back to the customer.
+  refund       Boolean       @default(false)
   receivedById String        @map("received_by_id") @db.Uuid
   receivedAt   DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
 

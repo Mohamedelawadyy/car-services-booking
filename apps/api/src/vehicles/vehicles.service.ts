@@ -200,42 +200,61 @@ export class VehiclesService {
     return explainDuplicates(
       this.prisma.$transaction(async (tx) => {
         const vehicle = await this.locked(tx, id);
-        const current = await this.currentEngine(tx, id);
-        if (current?.engine.number === input.engineNumber) {
-          throw badRequest('same_engine', 'The car already has this engine');
-        }
-        if (input.fittedAt > new Date() || (current && input.fittedAt <= current.fittedAt)) {
-          throw badRequest('invalid_date', 'The date must follow the last engine change');
-        }
-        if (current && input.odometer < current.fittedOdometer) {
-          throw badRequest('odometer_too_low', 'The odometer cannot go back');
-        }
-        if (current) {
-          await tx.vehicleEngine.update({
-            where: { id: current.id },
-            data: { removedAt: input.fittedAt, removedOdometer: input.odometer },
-          });
-        }
-        await tx.vehicleEngine.create({
-          data: {
-            vehicleId: id,
-            engineId: await this.engineId(tx, input.engineNumber),
-            fittedAt: input.fittedAt,
-            fittedOdometer: input.odometer,
-            fittedElsewhere: true,
-          },
-        });
+        await this.fitEngine(tx, actor, id, input);
         if (input.odometer > vehicle.odometer) {
           await tx.vehicle.update({ where: { id }, data: { odometer: input.odometer } });
         }
-        await this.log(tx, actor, 'vehicle.engine_changed', id, {
-          from: current?.engine.number ?? null,
-          to: input.engineNumber,
-          odometer: input.odometer,
-        });
         return this.read(tx, id);
       }),
     );
+  }
+
+  /** During a visit. The visit itself stays with the engine that came in. */
+  fitDuringVisit(tx: Db, actor: StaffActor, id: string, engineNumber: string, workOrderId: string, odometer: number) {
+    return explainDuplicates(
+      this.locked(tx, id).then(() =>
+        this.fitEngine(tx, actor, id, { engineNumber, odometer, fittedAt: new Date(), workOrderId }),
+      ),
+    );
+  }
+
+  private async fitEngine(
+    tx: Db,
+    actor: StaffActor,
+    id: string,
+    input: { engineNumber: string; odometer: number; fittedAt: Date; workOrderId?: string },
+  ): Promise<void> {
+    const current = await this.currentEngine(tx, id);
+    if (current?.engine.number === input.engineNumber) {
+      throw badRequest('same_engine', 'The car already has this engine');
+    }
+    if (input.fittedAt > new Date() || (current && input.fittedAt <= current.fittedAt)) {
+      throw badRequest('invalid_date', 'The date must follow the last engine change');
+    }
+    if (current && input.odometer < current.fittedOdometer) {
+      throw badRequest('odometer_too_low', 'The odometer cannot go back');
+    }
+    if (current) {
+      await tx.vehicleEngine.update({
+        where: { id: current.id },
+        data: { removedAt: input.fittedAt, removedOdometer: input.odometer },
+      });
+    }
+    await tx.vehicleEngine.create({
+      data: {
+        vehicleId: id,
+        engineId: await this.engineId(tx, input.engineNumber),
+        fittedAt: input.fittedAt,
+        fittedOdometer: input.odometer,
+        fittedElsewhere: input.workOrderId === undefined,
+        workOrderId: input.workOrderId,
+      },
+    });
+    await this.log(tx, actor, 'vehicle.engine_changed', id, {
+      from: current?.engine.number ?? null,
+      to: input.engineNumber,
+      odometer: input.odometer,
+    });
   }
 
   /** After the center has seen the papers. The service history follows the car. */

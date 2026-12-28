@@ -1,11 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, Ip, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentCustomer, type CustomerActor, CustomerOnly } from '../access/auth.js';
+import { conflict } from '../common/errors.js';
 import { nameSchema } from '../common/contacts.js';
 import { Language, OtpMethod } from '../generated/prisma/client.js';
 import { answerSchema } from '../otp/answer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SessionService } from '../sessions/session.service.js';
+import { IN_CENTER } from '../vehicles/vehicles.service.js';
 import { CustomerAuthService, viewCustomer } from './customer-auth.service.js';
 
 const updateSchema = z.strictObject({
@@ -67,6 +69,10 @@ export class MeController {
   async remove(@CurrentCustomer() { customer }: CustomerActor) {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
+      const inCenter = await tx.booking.count({
+        where: { customerId: customer.id, status: { in: [...IN_CENTER] } },
+      });
+      if (inCenter > 0) throw conflict('car_in_service', 'Pick up the car first');
       await tx.booking.updateMany({
         where: { customerId: customer.id, status: 'CONFIRMED', startsAt: { gt: now } },
         data: { status: 'CANCELLED' },

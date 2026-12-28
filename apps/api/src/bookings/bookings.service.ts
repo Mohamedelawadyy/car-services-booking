@@ -9,6 +9,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockVehicle, OPEN, vehicleInclude, viewVehicle } from '../vehicles/vehicles.service.js';
+import { isAgreed, itemInclude, viewItem } from '../work-orders/items.js';
 import { daySlots, type Slot, type Span, spanFrom } from './slots.js';
 
 /** Customers book ahead. The reception may also take a car that just came in. */
@@ -40,6 +41,9 @@ const include = {
   branch: true,
   vehicle: { include: vehicleInclude },
   services: { include: { service: true } },
+  workOrder: {
+    include: { items: { include: itemInclude, orderBy: { id: 'asc' } }, invoice: true },
+  },
 } satisfies Prisma.BookingInclude;
 const staffInclude = { ...include, customer: true } satisfies Prisma.BookingInclude;
 
@@ -324,6 +328,8 @@ const earliest = (by: BookedBy): Date =>
 
 const viewBooking = (booking: Prisma.BookingGetPayload<{ include: typeof include }>) => {
   const { engines: _, ...vehicle } = viewVehicle(booking.vehicle);
+  const order = booking.workOrder;
+  const items = order?.items.map(viewItem) ?? [];
   return {
     id: booking.id,
     number: booking.number,
@@ -347,6 +353,19 @@ const viewBooking = (booking: Prisma.BookingGetPayload<{ include: typeof include
       price: s.price.toNumber(),
       durationMinutes: s.durationMinutes,
     })),
+    /** null until the car arrives. */
+    visit: order && {
+      odometer: order.odometer,
+      arrivedAt: order.arrivedAt,
+      deliveredAt: order.deliveredAt,
+      items,
+      /** Only what was agreed on. */
+      total: items
+        .filter(isAgreed)
+        .reduce((sum, i) => sum.add(i.total), new Prisma.Decimal(0))
+        .toNumber(),
+      invoiceId: order.invoice?.id ?? null,
+    },
   };
 };
 

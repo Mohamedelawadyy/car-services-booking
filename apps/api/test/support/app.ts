@@ -111,6 +111,21 @@ export async function startApp() {
       prisma.service.create({
         data: { nameAr: nameEn, nameEn, durationMinutes, prices: { create: { price } } },
       }),
+    /** Someone with one of the ready-made roles, signed in. */
+    addRoleHolder: async (key: string, branchId: string | null) => {
+      const role = await prisma.role.findUniqueOrThrow({ where: { key } });
+      const email = `${key}-${randomBytes(4).toString('hex')}@example.com`;
+      const { id } = await prisma.staff.create({
+        data: {
+          name: key,
+          email,
+          passwordHash: await passwordHash,
+          mustChangePassword: false,
+          roles: { create: { roleId: role.id, branchId } },
+        },
+      });
+      return { ...(await signIn(email)), id };
+    },
     /** A customer who already signed in. */
     addCustomer: async (phone: string) => {
       const customer = await prisma.customer.create({
