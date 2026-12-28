@@ -1,0 +1,15 @@
+{
+  "id": "madar",
+  "name": { "ar": "مدار أوتو", "en": "Madar Auto" },
+  "tagline": { "ar": "خبرة الوكيل في كل زيارة", "en": "Dealer expertise, every visit" },
+  "applicationId": "com.example.madarauto",
+  "colors": {
+    "primary": "#B3182B",
+    "accent": "#1F2328",
+    "background": "#FFFFFF",
+    "surface": "#F4F2F0"
+  },
+  "font": "Tajawal",
+  "radius": 4,
+  "layout": { "home": "tiles", "serviceItem": "row" }
+}

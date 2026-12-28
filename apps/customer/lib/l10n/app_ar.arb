@@ -1,0 +1,178 @@
+{
+  "@@locale": "ar",
+  "loginTitle": "أهلًا بيك",
+  "loginPhoneHint": "رقم الموبايل",
+  "loginEmailHint": "الإيميل",
+  "loginPhoneError": "اكتب رقم موبايل مصري من 11 رقم",
+  "loginEmailError": "اكتب إيميل صحيح",
+  "sendCodeBy": "ابعت الكود على {method}",
+  "@sendCodeBy": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "methodWhatsapp": "واتساب",
+  "methodSms": "رسالة SMS",
+  "methodEmail": "الإيميل",
+  "codeTitle": "اكتب الكود",
+  "codeSentBy": "بعتنا كود من 4 أرقام على {method}",
+  "@codeSentBy": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "codeError": "الكود مش صحيح. راجعه وجرب تاني",
+  "codeFallback": "الكود ما وصلش؟ ابعته على {method}",
+  "@codeFallback": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "codeDemo": "نسخة تجريبية، اكتب {code}",
+  "@codeDemo": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "confirm": "تأكيد",
+  "back": "رجوع",
+  "next": "التالي",
+  "save": "حفظ",
+  "keep": "لا، سيبه",
+  "navHome": "الرئيسية",
+  "navBookings": "حجوزاتي",
+  "navRecords": "السجل",
+  "navAccount": "حسابي",
+  "bookNow": "احجز صيانة",
+  "serviceDueIn": "الصيانة الجاية بعد {km} كم",
+  "@serviceDueIn": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceOverdue": "الصيانة متأخرة {km} كم",
+  "@serviceOverdue": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "odometer": "{km} كم",
+  "@odometer": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "nextBooking": "الحجز الجاي",
+  "noBooking": "مفيش حجز قادم",
+  "ourServices": "الخدمات",
+  "myCars": "عربياتي",
+  "branches": "الفروع",
+  "addCar": "إضافة عربية",
+  "carModel": "الموديل",
+  "carYear": "سنة الصنع",
+  "carPlate": "رقم اللوحة",
+  "carOdometer": "عداد الكيلومترات",
+  "fieldRequired": "الخانة دي مطلوبة",
+  "yearError": "اكتب سنة صحيحة",
+  "numberError": "اكتب رقم صحيح",
+  "stepCar": "اختار العربية",
+  "stepServices": "اختار الخدمة",
+  "stepBranch": "اختار الفرع",
+  "stepTime": "اختار الميعاد",
+  "stepReview": "راجع الحجز",
+  "stepOf": "خطوة {current} من {total}",
+  "@stepOf": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "branchClosed": "الفرع قافل اليوم ده. اختار يوم تاني",
+  "slotFull": "كامل",
+  "slotTaken": "الميعاد ده اتحجز حالًا. اختار ميعاد تاني",
+  "estimatedTotal": "الإجمالي المتوقع",
+  "total": "الإجمالي",
+  "priceNote": "أي شغل إضافي مش هيتنفذ غير بموافقتك.",
+  "confirmBooking": "أكد الحجز",
+  "bookingDone": "حجزك اتأكد",
+  "bookingNumber": "حجز رقم {id}",
+  "@bookingNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "price": "{amount} ج.م",
+  "@price": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "minutes": "{count} دقيقة",
+  "@minutes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "statusConfirmed": "حجز مؤكد",
+  "statusReceived": "العربية وصلت",
+  "statusInProgress": "تحت الصيانة",
+  "statusAwaitingApproval": "في انتظار موافقتك",
+  "statusReady": "جاهزة للاستلام",
+  "statusDelivered": "تم التسليم",
+  "statusCancelled": "ملغي",
+  "extraWorkTitle": "الفني لقى شغل إضافي",
+  "approve": "موافق",
+  "reject": "مش موافق",
+  "extraApproved": "وافقت على البند ده",
+  "extraRejected": "رفضت البند ده",
+  "reschedule": "تغيير الميعاد",
+  "cancelBooking": "إلغاء الحجز",
+  "cancelQuestion": "تلغي الحجز؟",
+  "cancelBody": "الميعاد هيبقى متاح لعميل تاني.",
+  "bookingsEmpty": "لسه مفيش حجوزات مفتوحة",
+  "recordsEmpty": "سجل الصيانة هيظهر هنا بعد أول زيارة",
+  "hours": "من {open} لـ {close}، والجمعة إجازة",
+  "@hours": {
+    "placeholders": {
+      "open": {
+        "type": "String"
+      },
+      "close": {
+        "type": "String"
+      }
+    }
+  },
+  "language": "اللغة",
+  "languageOther": "English",
+  "logout": "تسجيل الخروج",
+  "deleteAccount": "حذف الحساب",
+  "deleteQuestion": "تحذف حسابك؟",
+  "deleteBody": "بيانات عربياتك وحجوزاتك هتتمسح ومش هترجع.",
+  "loadError": "حصلت مشكلة في التحميل",
+  "retry": "جرب تاني",
+  "actionError": "العملية ما تمتش. جرب تاني"
+}

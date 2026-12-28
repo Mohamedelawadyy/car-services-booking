@@ -1,0 +1,15 @@
+{
+  "id": "nova",
+  "name": { "ar": "نوفا سيرفس", "en": "Nova Service" },
+  "tagline": { "ar": "صيانة عربيتك من غير انتظار", "en": "Car service without the wait" },
+  "applicationId": "com.example.novaservice",
+  "colors": {
+    "primary": "#123C9C",
+    "accent": "#FF7A1A",
+    "background": "#F3F5FA",
+    "surface": "#FFFFFF"
+  },
+  "font": "Cairo",
+  "radius": 20,
+  "layout": { "home": "hero", "serviceItem": "card" }
+}
