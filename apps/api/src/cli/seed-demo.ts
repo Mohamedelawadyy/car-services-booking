@@ -6,6 +6,7 @@ import { ChannelStore } from '../otp/channel-store.js';
 import { createPrisma } from '../prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { hashPassword } from '../staff/passwords.js';
+import { seedVisits } from './demo-visits.js';
 import { provision, readBrand } from './setup.js';
 
 /** Made-up data for trying the system on a developer's machine. */
@@ -17,7 +18,10 @@ if (env.NODE_ENV === 'production') {
   process.exit(1);
 }
 const { values } = parseArgs({
-  options: { brand: { type: 'string', default: '../customer/brands/nova/brand.json' } },
+  options: {
+    brand: { type: 'string', default: '../customer/brands/nova/brand.json' },
+    'mail-host': { type: 'string', default: 'localhost' },
+  },
 });
 
 const prisma = createPrisma(env.DATABASE_URL);
@@ -31,10 +35,12 @@ try {
       email: 'manager@example.com',
     });
     await seed(prisma);
+    await seedVisits(prisma);
     console.log(
       [
         `Demo data is ready. Every password is "${PASSWORD}".`,
         ...(await prisma.staff.findMany({ orderBy: { createdAt: 'asc' } })).map((s) => s.email),
+        'A customer with visits signs in with customer@example.com.',
         'Customer codes arrive in Mailpit: http://localhost:8025',
       ].join('\n'),
     );
@@ -210,7 +216,7 @@ async function seed(db: PrismaClient): Promise<void> {
   // Codes go to Mailpit from docker-compose.yml, so no real account is needed.
   const store = new ChannelStore(db as PrismaService, new Secrets(env));
   const config = store.encrypt('EMAIL', {
-    host: 'localhost',
+    host: values['mail-host'],
     port: 1025,
     secure: false,
     username: '',

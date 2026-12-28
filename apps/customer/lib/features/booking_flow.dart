@@ -39,8 +39,11 @@ class _BookingFlowState extends State<BookingFlow> {
     if (vehicles.length == 1) _vehicle = vehicles.single;
   }
 
-  List<CarService> _services(AppState state) =>
-      state.services.where((s) => _serviceIds.contains(s.id)).toList();
+  /// Prices for this car and, once it is chosen, this branch.
+  List<CarService> _services = const [];
+
+  List<CarService> get _chosen =>
+      _services.where((s) => _serviceIds.contains(s.id)).toList();
 
   bool get _canContinue => switch (_step) {
     _Step.car => _vehicle != null,
@@ -59,17 +62,36 @@ class _BookingFlowState extends State<BookingFlow> {
   }
 
   Future<void> _continue() async {
-    if (_step != _Step.review) {
-      setState(() => _step = _Step.values[_step.index + 1]);
-      return;
+    setState(() => _busy = true);
+    if (_step == _Step.review) {
+      await _book();
+    } else {
+      final repository = AppScope.read(context).repository;
+      final next = _Step.values[_step.index + 1];
+      await attempt(context, () async {
+        // The two choices that a price can depend on.
+        if (_step == _Step.car || _step == _Step.branch) {
+          _services = await repository.services(
+            vehicle: _vehicle,
+            branch: _step == _Step.car ? null : _branch,
+          );
+          _serviceIds.retainAll(_services.map((s) => s.id));
+        }
+        _step = _serviceIds.isEmpty && next != _Step.services
+            ? _Step.services
+            : next;
+      });
     }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _book() async {
     final state = AppScope.read(context);
     final l10n = context.l10n;
-    setState(() => _busy = true);
     try {
       final booking = await state.book(
         vehicle: _vehicle!,
-        services: _services(state),
+        services: _chosen,
         branch: _branch!,
         start: _start!,
       );
@@ -81,20 +103,19 @@ class _BookingFlowState extends State<BookingFlow> {
           builder: (_) => BookingPage(bookingId: booking.id),
         ),
       );
-    } on SlotUnavailableException {
-      if (!mounted) return;
-      showMessage(context, l10n.slotTaken);
-      setState(() {
-        _busy = false;
-        _start = null;
-        _slotsVersion++;
-        _step = _Step.time;
-      });
     } catch (error) {
       debugPrint('Booking failed: $error');
       if (!mounted) return;
-      showMessage(context, l10n.actionError);
-      setState(() => _busy = false);
+      showMessage(context, context.error(error));
+      switch (error) {
+        case ApiException(code: ApiException.slotUnavailable):
+          _start = null;
+          _slotsVersion++;
+          _step = _Step.time;
+        case ApiException(code: 'price_changed'):
+          // Going on from the branch fetches the new price.
+          _step = _Step.branch;
+      }
     }
   }
 
@@ -172,9 +193,10 @@ class _BookingFlowState extends State<BookingFlow> {
         ],
       ),
       _Step.services => ServiceList(
-        services: state.services,
+        services: _services,
         selectedIds: _serviceIds,
         onTap: (service) => setState(() {
+          _start = null;
           if (!_serviceIds.remove(service.id)) _serviceIds.add(service.id);
         }),
       ),
@@ -208,10 +230,11 @@ class _BookingFlowState extends State<BookingFlow> {
       _Step.time => SlotPicker(
         key: ValueKey(_slotsVersion),
         branch: _branch!,
+        services: _chosen,
         selected: _start,
         onSelected: (start) => setState(() => _start = start),
       ),
-      _Step.review => _buildReview(context, _services(state)),
+      _Step.review => _buildReview(context, _chosen),
     };
   }
 

@@ -5,6 +5,8 @@ import '../format.dart';
 import '../widgets/common.dart';
 import 'branches_page.dart';
 import 'cars_page.dart';
+import 'invoices_page.dart';
+import 'tickets_page.dart';
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
@@ -19,12 +21,7 @@ class AccountPage extends StatelessWidget {
       action: l10n.deleteAccount,
     );
     if (!confirmed) return;
-    try {
-      await state.deleteAccount();
-    } catch (error) {
-      debugPrint('Deleting the account failed: $error');
-      if (context.mounted) showMessage(context, l10n.actionError);
-    }
+    if (context.mounted) await attempt(context, state.deleteAccount);
   }
 
   @override
@@ -40,10 +37,40 @@ class AccountPage extends StatelessWidget {
       appBar: AppBar(title: Text(l10n.navAccount)),
       body: ListView(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  state.customer.name,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                for (final contact in [
+                  state.customer.phone,
+                  state.customer.email,
+                ].nonNulls)
+                  Text(contact, textDirection: TextDirection.ltr),
+              ],
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.directions_car_outlined),
             title: Text(l10n.myCars),
             onTap: () => open(const CarsPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.receipt_long_outlined),
+            title: Text(l10n.invoices),
+            onTap: () => open(const InvoicesPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.chat_outlined),
+            title: Text(l10n.complaints),
+            onTap: () => open(const TicketsPage()),
           ),
           ListTile(
             leading: const Icon(Icons.location_on_outlined),

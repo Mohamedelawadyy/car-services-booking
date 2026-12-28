@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../brand/brand_theme.dart';
 import '../data/models.dart';
+import '../data/repository.dart';
 import '../format.dart';
 import '../widgets/common.dart';
 
@@ -22,12 +23,22 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _identifier = TextEditingController();
   final _code = TextEditingController();
+  final _name = TextEditingController();
+  final _otherContact = TextEditingController();
 
   OtpSettings? _settings;
   var _loadFailed = false;
 
   /// The method the code went out by, or null before it is sent.
   OtpMethod? _sentBy;
+
+  /// The first code was right, and these are the ways to confirm the contact
+  /// that the center has on file.
+  List<OtpMethod>? _otherMethods;
+  var _registering = false;
+
+  /// Picked instead of the main method, for example email instead of WhatsApp.
+  OtpMethod? _chosen;
   String? _error;
   var _busy = false;
 
@@ -41,6 +52,8 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _identifier.dispose();
     _code.dispose();
+    _name.dispose();
+    _otherContact.dispose();
     super.dispose();
   }
 
@@ -57,13 +70,9 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _send(OtpMethod method) async {
     final identifier = westernDigits(_identifier.text.trim());
-    final usesPhone = _settings!.primary.usesPhone;
-    if (!(usesPhone ? _egyptianMobile : _email).hasMatch(identifier)) {
-      setState(
-        () => _error = usesPhone
-            ? context.l10n.loginPhoneError
-            : context.l10n.loginEmailError,
-      );
+    final problem = _contactProblem(identifier, isPhone: method.usesPhone);
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
     await _run(() async {
@@ -73,18 +82,52 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
+  String? _contactProblem(String contact, {required bool isPhone}) {
+    final valid = (isPhone ? _egyptianMobile : _email).hasMatch(contact);
+    if (valid) return null;
+    return isPhone
+        ? context.l10n.loginPhoneError
+        : context.l10n.loginEmailError;
+  }
+
   Future<void> _verify() => _run(() async {
     final state = AppScope.read(context);
-    final wrongCode = context.l10n.codeError;
-    if (await state.repository.verifyCode(westernDigits(_code.text.trim()))) {
-      await state.signIn();
-    } else {
-      _error = wrongCode;
+    final code = westernDigits(_code.text.trim());
+    switch (await state.repository.verifyCode(code)) {
+      case SignedIn():
+        await state.signedInNow();
+      case RegistrationNeeded():
+        _registering = true;
+      case OtherContactNeeded(:final methods):
+        _otherMethods = methods;
+        _sentBy = null;
+        _identifier.clear();
+        _chosen = null;
     }
   });
 
+  Future<void> _register() async {
+    final l10n = context.l10n;
+    final state = AppScope.read(context);
+    final contact = westernDigits(_otherContact.text.trim());
+    final problem = _name.text.trim().length < 2
+        ? l10n.nameError
+        : _contactProblem(contact, isPhone: !_sentBy!.usesPhone);
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    await _run(() async {
+      await state.repository.register(
+        name: _name.text.trim(),
+        otherContact: contact,
+        languageCode: state.locale.languageCode,
+      );
+      await state.signedInNow();
+    });
+  }
+
   Future<void> _run(Future<void> Function() action) async {
-    final failed = context.l10n.actionError;
     setState(() {
       _busy = true;
       _error = null;
@@ -93,9 +136,19 @@ class _LoginPageState extends State<LoginPage> {
       await action();
     } catch (error) {
       debugPrint('Sign-in step failed: $error');
-      _error = failed;
+      if (!mounted) return;
+      _error = context.error(error);
+      // The proof of the first code lasts minutes. Start over after that.
+      if (error case ApiException(code: 'proof_expired')) _startOver();
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  void _startOver() {
+    _sentBy = null;
+    _otherMethods = null;
+    _registering = false;
+    _loadSettings();
   }
 
   @override
@@ -165,21 +218,32 @@ class _LoginPageState extends State<LoginPage> {
       return const Center(child: CircularProgressIndicator());
     }
     return switch (_sentBy) {
-      null => _identifierStep(context, settings),
+      null => _identifierStep(context, _chosen ?? _methods(settings).first),
+      final sentBy when _registering => _detailsStep(context, sentBy),
       final sentBy => _codeStep(context, settings, sentBy),
     };
   }
 
-  Widget _identifierStep(BuildContext context, OtpSettings settings) {
+  List<OtpMethod> _methods(OtpSettings settings) =>
+      _otherMethods ?? [settings.primary, ?settings.fallback];
+
+  Widget _identifierStep(BuildContext context, OtpMethod method) {
     final l10n = context.l10n;
-    final usesPhone = settings.primary.usesPhone;
+    final usesPhone = method.usesPhone;
+    final again = _otherMethods != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          l10n.loginTitle,
+          again ? l10n.otherContactTitle : l10n.loginTitle,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
+        if (again)
+          Text(
+            l10n.otherContactBody(
+              usesPhone ? l10n.loginPhoneHint : l10n.loginEmailHint,
+            ),
+          ),
         const SizedBox(height: 16),
         TextField(
           key: const Key('identifier'),
@@ -188,7 +252,7 @@ class _LoginPageState extends State<LoginPage> {
               ? TextInputType.phone
               : TextInputType.emailAddress,
           textDirection: TextDirection.ltr,
-          onSubmitted: (_) => _send(settings.primary),
+          onSubmitted: (_) => _send(method),
           decoration: InputDecoration(
             labelText: usesPhone ? l10n.loginPhoneHint : l10n.loginEmailHint,
             hintText: usesPhone ? '01000000000' : 'name@example.com',
@@ -197,8 +261,66 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: _busy ? null : () => _send(settings.primary),
-          child: Text(l10n.sendCodeBy(context.otpMethod(settings.primary))),
+          onPressed: _busy ? null : () => _send(method),
+          child: Text(l10n.sendCodeBy(context.otpMethod(method))),
+        ),
+        for (final other in _methods(_settings!))
+          if (other.usesPhone != method.usesPhone)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _chosen = other;
+                      _identifier.clear();
+                      _error = null;
+                    }),
+              child: Text(l10n.sendCodeBy(context.otpMethod(other))),
+            ),
+      ],
+    );
+  }
+
+  /// The first time only. The contact that got the code is already confirmed.
+  Widget _detailsStep(BuildContext context, OtpMethod sentBy) {
+    final l10n = context.l10n;
+    final asksPhone = !sentBy.usesPhone;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.registerTitle,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        ),
+        Text(l10n.registerBody),
+        const SizedBox(height: 16),
+        TextField(
+          key: const Key('name'),
+          controller: _name,
+          autofillHints: const [AutofillHints.name],
+          maxLength: 100,
+          decoration: InputDecoration(
+            labelText: l10n.yourName,
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const Key('otherContact'),
+          controller: _otherContact,
+          keyboardType: asksPhone
+              ? TextInputType.phone
+              : TextInputType.emailAddress,
+          textDirection: TextDirection.ltr,
+          onSubmitted: (_) => _register(),
+          decoration: InputDecoration(
+            labelText: asksPhone ? l10n.loginPhoneHint : l10n.loginEmailHint,
+            errorText: _error,
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _busy ? null : _register,
+          child: Text(l10n.createAccount),
         ),
       ],
     );
@@ -211,7 +333,10 @@ class _LoginPageState extends State<LoginPage> {
   ) {
     final l10n = context.l10n;
     final demoCode = AppScope.read(context).repository.demoCode;
-    final fallback = settings.fallback;
+    // The other way that reaches the same contact.
+    final fallback = _methods(settings)
+        .where((m) => m != sentBy && m.usesPhone == sentBy.usesPhone)
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -219,7 +344,9 @@ class _LoginPageState extends State<LoginPage> {
           l10n.codeTitle,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
-        Text(l10n.codeSentBy(context.otpMethod(sentBy))),
+        Text(
+          l10n.codeSentBy('${settings.codeLength}', context.otpMethod(sentBy)),
+        ),
         const SizedBox(height: 16),
         TextField(
           key: const Key('code'),
@@ -228,7 +355,7 @@ class _LoginPageState extends State<LoginPage> {
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
           textDirection: TextDirection.ltr,
-          maxLength: 4,
+          maxLength: settings.codeLength,
           autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp('[0-9\u0660-\u0669]')),
@@ -250,7 +377,7 @@ class _LoginPageState extends State<LoginPage> {
           onPressed: _busy ? null : _verify,
           child: Text(l10n.confirm),
         ),
-        if (fallback != null && fallback != sentBy)
+        if (fallback != null)
           TextButton(
             onPressed: _busy ? null : () => _send(fallback),
             child: Text(l10n.codeFallback(context.otpMethod(fallback))),

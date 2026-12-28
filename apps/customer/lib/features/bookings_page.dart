@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/models.dart';
-import '../data/repository.dart';
 import '../format.dart';
 import '../widgets/common.dart';
+import '../widgets/remote_photo.dart';
 import 'cars_page.dart';
+import 'invoices_page.dart';
 import 'slot_picker.dart';
 
 class BookingsPage extends StatelessWidget {
@@ -48,16 +49,19 @@ class _BookingList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
-    body: ListView(
-      padding: const EdgeInsets.all(pagePadding),
-      children: [
-        if (bookings.isEmpty) EmptyMessage(icon: emptyIcon, text: emptyText),
-        for (final booking in bookings)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: BookingCard(booking: booking),
-          ),
-      ],
+    body: PullToReload(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(pagePadding),
+        children: [
+          if (bookings.isEmpty) EmptyMessage(icon: emptyIcon, text: emptyText),
+          for (final booking in bookings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: BookingCard(booking: booking),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -115,26 +119,11 @@ class BookingCard extends StatelessWidget {
   );
 }
 
-/// One booking: its progress, any extra work to approve, and the price.
+/// One booking: its progress, extra work to approve, the price and the rating.
 class BookingPage extends StatelessWidget {
   const BookingPage({required this.bookingId, super.key});
 
   final String bookingId;
-
-  Future<void> _guard(
-    BuildContext context,
-    Future<void> Function() action,
-  ) async {
-    final l10n = context.l10n;
-    try {
-      await action();
-    } on SlotUnavailableException {
-      if (context.mounted) showMessage(context, l10n.slotTaken);
-    } catch (error) {
-      debugPrint('Booking action failed: $error');
-      if (context.mounted) showMessage(context, l10n.actionError);
-    }
-  }
 
   Future<void> _reschedule(BuildContext context, Booking booking) async {
     final start = await Navigator.push(
@@ -143,7 +132,7 @@ class BookingPage extends StatelessWidget {
     );
     if (start == null || !context.mounted) return;
     final state = AppScope.read(context);
-    await _guard(context, () => state.reschedule(booking, start));
+    await attempt(context, () => state.reschedule(booking, start));
   }
 
   Future<void> _cancel(BuildContext context, Booking booking) async {
@@ -156,7 +145,7 @@ class BookingPage extends StatelessWidget {
     );
     if (!confirmed || !context.mounted) return;
     final state = AppScope.read(context);
-    await _guard(context, () => state.cancel(booking));
+    await attempt(context, () => state.cancel(booking));
   }
 
   @override
@@ -165,108 +154,149 @@ class BookingPage extends StatelessWidget {
     final state = AppScope.of(context);
     final booking = state.bookingById(bookingId);
     if (booking == null) return Scaffold(appBar: AppBar());
-    final extraWork = booking.extraWork;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.bookingNumber(booking.id))),
-      body: ListView(
-        padding: const EdgeInsets.all(pagePadding),
-        children: [
-          Text(
-            context.date(booking.start),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            context.join([
-              context.time(booking.start),
-              context.text(booking.branch.name),
-            ]),
-            style: const TextStyle(fontSize: 16),
-          ),
-          const SizedBox(height: 20),
-          if (extraWork != null) ...[
-            _ExtraWorkCard(
-              extraWork: extraWork,
-              onDecide: (approve) => _guard(
-                context,
-                () => state.decideExtraWork(booking, approve: approve),
-              ),
+      appBar: AppBar(title: Text(l10n.bookingNumber('${booking.number}'))),
+      body: PullToReload(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(pagePadding),
+          children: [
+            Text(
+              context.date(booking.start),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              context.join([
+                context.time(booking.start),
+                context.text(booking.branch.name),
+              ]),
+              style: const TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 20),
-          ],
-          if (booking.status == BookingStatus.cancelled)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: StatusBadge(booking.status),
-            )
-          else
-            _StatusTimeline(booking.status),
-          const SizedBox(height: 20),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  VehicleSummary(booking.vehicle),
-                  const Divider(height: 32),
-                  Text(
-                    context.join(
-                      booking.services.map((s) => context.text(s.name)),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  if (extraWork?.state == ApprovalState.approved) ...[
+            for (final item in booking.pending) ...[
+              _DecisionCard(booking, item, key: ValueKey(item.id)),
+              const SizedBox(height: 20),
+            ],
+            if (booking.canRate) ...[
+              _RatingCard(booking),
+              const SizedBox(height: 20),
+            ],
+            if (!_StatusTimeline.has(booking.status))
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: StatusBadge(booking.status),
+              )
+            else
+              _StatusTimeline(booking.status),
+            const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    VehicleSummary(booking.vehicle),
+                    const Divider(height: 32),
+                    if (booking.items.isEmpty)
+                      Text(
+                        context.join(
+                          booking.services.map((s) => context.text(s.name)),
+                        ),
+                      ),
+                    for (final item in booking.items)
+                      if (item.approval != Approval.pending) WorkItemLine(item),
+                    const SizedBox(height: 4),
                     PriceLine(
-                      label: l10n.ourServices,
-                      amount: booking.basePrice,
-                    ),
-                    PriceLine(
-                      label: context.text(extraWork!.name),
-                      amount: extraWork.price,
+                      label: booking.status == BookingStatus.delivered
+                          ? l10n.total
+                          : l10n.estimatedTotal,
+                      amount: booking.total,
+                      strong: true,
                     ),
                   ],
-                  PriceLine(
-                    label: booking.status == BookingStatus.delivered
-                        ? l10n.total
-                        : l10n.estimatedTotal,
-                    amount: booking.total,
-                    strong: true,
+                ),
+              ),
+            ),
+            if (booking.photos.isNotEmpty) ...[
+              SectionTitle(l10n.photos),
+              for (final photo in booking.photos)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      RemotePhoto(
+                        load: () => state.repository.workPhoto(booking, photo),
+                      ),
+                      if (photo.caption.isNotEmpty) Text(photo.caption),
+                    ],
                   ),
-                ],
+                ),
+            ],
+            if (booking.invoiceId case final invoiceId?) ...[
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => InvoicePage(invoiceId),
+                  ),
+                ),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: Text(l10n.showInvoice),
               ),
-            ),
-          ),
-          if (booking.status.canChange) ...[
-            const SizedBox(height: 20),
-            OutlinedButton(
-              onPressed: () => _reschedule(context, booking),
-              child: Text(l10n.reschedule),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
+            ],
+            if (booking.canChange) ...[
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: () => _reschedule(context, booking),
+                child: Text(l10n.reschedule),
               ),
-              onPressed: () => _cancel(context, booking),
-              child: Text(l10n.cancelBooking),
-            ),
+              const SizedBox(height: 8),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () => _cancel(context, booking),
+                child: Text(l10n.cancelBooking),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ExtraWorkCard extends StatelessWidget {
-  const _ExtraWorkCard({required this.extraWork, required this.onDecide});
+/// Work found during the visit. Nothing is done until the customer agrees.
+class _DecisionCard extends StatefulWidget {
+  const _DecisionCard(this.booking, this.item, {super.key});
 
-  final ExtraWork extraWork;
-  final ValueChanged<bool> onDecide;
+  final Booking booking;
+  final WorkItem item;
+
+  @override
+  State<_DecisionCard> createState() => _DecisionCardState();
+}
+
+class _DecisionCardState extends State<_DecisionCard> {
+  var _busy = false;
+
+  Future<void> _decide(bool approve) async {
+    final state = AppScope.read(context);
+    setState(() => _busy = true);
+    await attempt(
+      context,
+      () => state.decide(widget.booking, widget.item, approve: approve),
+    );
+    if (mounted) setState(() => _busy = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final item = widget.item;
     return Card(
       color: const Color(0xFFFFF1DA),
       child: Padding(
@@ -279,39 +309,149 @@ class _ExtraWorkCard extends StatelessWidget {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            PriceLine(
-              label: context.text(extraWork.name),
-              amount: extraWork.price,
-            ),
-            Text(context.text(extraWork.reason)),
+            WorkItemLine(item),
+            if (item.reason.isNotEmpty) Text(item.reason),
             const SizedBox(height: 14),
-            switch (extraWork.state) {
-              ApprovalState.pending => Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => onDecide(true),
-                      child: Text(l10n.approve),
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _busy ? null : () => _decide(true),
+                    child: Text(l10n.approve),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => onDecide(false),
-                      child: Text(l10n.reject),
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : () => _decide(false),
+                    child: Text(l10n.reject),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A line of the work or of an invoice. A refused one is crossed out.
+class WorkItemLine extends StatelessWidget {
+  const WorkItemLine(this.item, {super.key});
+
+  final WorkItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+    final name = context.text(item.name);
+    final refused = item.approval == Approval.rejected;
+    final note = switch (item) {
+      WorkItem(approval: Approval.rejected) => l10n.extraRejected,
+      WorkItem(:final warrantyEndsOn?) => l10n.warrantyValid(
+        context.fullDate(warrantyEndsOn),
+      ),
+      _ => null,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DefaultTextStyle.merge(
+          style: refused
+              ? TextStyle(color: quiet, decoration: TextDecoration.lineThrough)
+              : const TextStyle(),
+          child: PriceLine(
+            label: item.quantity == 1
+                ? name
+                : l10n.quantity(name, '${item.quantity}'),
+            amount: item.total,
+          ),
+        ),
+        if (note != null)
+          Text(note, style: TextStyle(fontSize: 13, color: quiet)),
+      ],
+    );
+  }
+}
+
+/// Stars and a comment, once the car is back.
+class _RatingCard extends StatefulWidget {
+  const _RatingCard(this.booking);
+
+  final Booking booking;
+
+  @override
+  State<_RatingCard> createState() => _RatingCardState();
+}
+
+class _RatingCardState extends State<_RatingCard> {
+  final _comment = TextEditingController();
+  var _stars = 0;
+  var _busy = false;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final state = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final done = context.l10n.rateDone;
+    setState(() => _busy = true);
+    final sent = await attempt(
+      context,
+      () => state.rate(widget.booking, _stars, _comment.text.trim()),
+    );
+    if (sent) messenger.showSnackBar(SnackBar(content: Text(done)));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.rateTitle,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var star = 1; star <= 5; star++)
+                  IconButton(
+                    iconSize: 38,
+                    tooltip: l10n.rateStars('$star'),
+                    color: const Color(0xFFB36B00),
+                    onPressed: () => setState(() => _stars = star),
+                    icon: Icon(star <= _stars ? Icons.star : Icons.star_border),
+                  ),
+              ],
+            ),
+            if (_stars > 0) ...[
+              TextField(
+                controller: _comment,
+                maxLines: 3,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: l10n.rateComment,
+                  counterText: '',
+                ),
               ),
-              ApprovalState.approved => Text(
-                l10n.extraApproved,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _busy ? null : _send,
+                child: Text(l10n.rateSend),
               ),
-              ApprovalState.rejected => Text(
-                l10n.extraRejected,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            },
+            ],
           ],
         ),
       ),
@@ -323,6 +463,10 @@ class _StatusTimeline extends StatelessWidget {
   const _StatusTimeline(this.status);
 
   final BookingStatus status;
+
+  /// A cancelled or missed booking has no timeline.
+  static bool has(BookingStatus status) =>
+      status != BookingStatus.cancelled && status != BookingStatus.noShow;
 
   static const _stages = [
     BookingStatus.confirmed,
@@ -380,16 +524,18 @@ class _StatusTimeline extends StatelessWidget {
                 ],
               ),
               const SizedBox(width: 14),
-              Text(
-                context.bookingStatus(index == current ? status : stage),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: index == current
-                      ? FontWeight.w700
-                      : FontWeight.w400,
-                  color: index <= current
-                      ? colors.onSurface
-                      : colors.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  context.bookingStatus(index == current ? status : stage),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: index == current
+                        ? FontWeight.w700
+                        : FontWeight.w400,
+                    color: index <= current
+                        ? colors.onSurface
+                        : colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -419,6 +565,7 @@ class _ReschedulePageState extends State<_ReschedulePage> {
       children: [
         SlotPicker(
           branch: widget.booking.branch,
+          services: widget.booking.services,
           selected: _start,
           onSelected: (start) => setState(() => _start = start),
         ),

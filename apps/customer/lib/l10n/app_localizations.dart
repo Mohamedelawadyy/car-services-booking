@@ -158,8 +158,8 @@ abstract class AppLocalizations {
   /// No description provided for @codeSentBy.
   ///
   /// In ar, this message translates to:
-  /// **'بعتنا كود من 4 أرقام على {method}'**
-  String codeSentBy(String method);
+  /// **'بعتنا كود من {count} أرقام على {method}'**
+  String codeSentBy(String count, String method);
 
   /// No description provided for @codeError.
   ///
@@ -545,12 +545,6 @@ abstract class AppLocalizations {
   /// **'سجل الصيانة هيظهر هنا بعد أول زيارة'**
   String get recordsEmpty;
 
-  /// No description provided for @hours.
-  ///
-  /// In ar, this message translates to:
-  /// **'من {open} لـ {close}، والجمعة إجازة'**
-  String hours(String open, String close);
-
   /// No description provided for @language.
   ///
   /// In ar, this message translates to:
@@ -604,6 +598,552 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'العملية ما تمتش. جرب تاني'**
   String get actionError;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أول مرة معانا؟'**
+  String get registerTitle;
+
+  /// No description provided for @registerBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'كمل بياناتك مرة واحدة بس.'**
+  String get registerBody;
+
+  /// No description provided for @yourName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get yourName;
+
+  /// No description provided for @nameError.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب اسمك'**
+  String get nameError;
+
+  /// No description provided for @createAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء الحساب'**
+  String get createAccount;
+
+  /// No description provided for @otherContactTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عندنا حساب بالبيانات دي'**
+  String get otherContactTitle;
+
+  /// No description provided for @otherContactBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكد كمان على {method} المسجل عندنا عشان نفتحلك حسابك.'**
+  String otherContactBody(String method);
+
+  /// No description provided for @methodUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخول مش متاح دلوقتي. كلم المركز'**
+  String get methodUnavailable;
+
+  /// No description provided for @chassisNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الشاسيه'**
+  String get chassisNumber;
+
+  /// No description provided for @chassisHelp.
+  ///
+  /// In ar, this message translates to:
+  /// **'17 حرف ورقم، مكتوبين في الرخصة'**
+  String get chassisHelp;
+
+  /// No description provided for @chassisError.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الشاسيه لازم يكون 17 حرف ورقم'**
+  String get chassisError;
+
+  /// No description provided for @engineNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الموتور'**
+  String get engineNumber;
+
+  /// No description provided for @engineError.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب رقم الموتور زي ما هو في الرخصة'**
+  String get engineError;
+
+  /// No description provided for @carVerified.
+  ///
+  /// In ar, this message translates to:
+  /// **'المركز طابق الأرقام'**
+  String get carVerified;
+
+  /// No description provided for @carNotVerified.
+  ///
+  /// In ar, this message translates to:
+  /// **'المركز هيطابق الأرقام في أول زيارة'**
+  String get carNotVerified;
+
+  /// No description provided for @removeCar.
+  ///
+  /// In ar, this message translates to:
+  /// **'شيل العربية من حسابي'**
+  String get removeCar;
+
+  /// No description provided for @removeCarQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'تشيل العربية؟'**
+  String get removeCarQuestion;
+
+  /// No description provided for @removeCarBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الصيانة هيفضل محفوظ عند المركز.'**
+  String get removeCarBody;
+
+  /// No description provided for @dueAtKm.
+  ///
+  /// In ar, this message translates to:
+  /// **'{service} عند {km} كم'**
+  String dueAtKm(String service, String km);
+
+  /// No description provided for @dueOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'{service} يوم {day}'**
+  String dueOn(String service, String day);
+
+  /// No description provided for @nextServices.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصيانات الجاية'**
+  String get nextServices;
+
+  /// No description provided for @dueSoon.
+  ///
+  /// In ar, this message translates to:
+  /// **'قربت'**
+  String get dueSoon;
+
+  /// No description provided for @history.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الصيانة'**
+  String get history;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لسه مفيش زيارات للعربية دي'**
+  String get historyEmpty;
+
+  /// No description provided for @warranties.
+  ///
+  /// In ar, this message translates to:
+  /// **'الضمان'**
+  String get warranties;
+
+  /// No description provided for @warrantyValid.
+  ///
+  /// In ar, this message translates to:
+  /// **'ساري لحد {day}'**
+  String warrantyValid(String day);
+
+  /// No description provided for @warrantyEnded.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهى {day}'**
+  String warrantyEnded(String day);
+
+  /// No description provided for @engineIs.
+  ///
+  /// In ar, this message translates to:
+  /// **'موتور {number}'**
+  String engineIs(String number);
+
+  /// No description provided for @invoices.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفواتير'**
+  String get invoices;
+
+  /// No description provided for @invoicesEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لسه مفيش فواتير'**
+  String get invoicesEmpty;
+
+  /// No description provided for @invoiceNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتورة {number}'**
+  String invoiceNumber(String number);
+
+  /// No description provided for @showInvoice.
+  ///
+  /// In ar, this message translates to:
+  /// **'شوف الفاتورة'**
+  String get showInvoice;
+
+  /// No description provided for @paid.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدفوعة'**
+  String get paid;
+
+  /// No description provided for @leftToPay.
+  ///
+  /// In ar, this message translates to:
+  /// **'باقي {amount}'**
+  String leftToPay(String amount);
+
+  /// No description provided for @discount.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم'**
+  String get discount;
+
+  /// No description provided for @vatIncluded.
+  ///
+  /// In ar, this message translates to:
+  /// **'منها ضريبة {rate}%'**
+  String vatIncluded(String rate);
+
+  /// No description provided for @credited.
+  ///
+  /// In ar, this message translates to:
+  /// **'إشعار خصم'**
+  String get credited;
+
+  /// No description provided for @taxNumber.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم التسجيل الضريبي {number}'**
+  String taxNumber(String number);
+
+  /// No description provided for @quantity.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name} × {count}'**
+  String quantity(String name, String count);
+
+  /// No description provided for @complaints.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشكاوى'**
+  String get complaints;
+
+  /// No description provided for @complaintsEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لو في أي مشكلة ابعتلنا هنا وهنرد عليك'**
+  String get complaintsEmpty;
+
+  /// No description provided for @newComplaint.
+  ///
+  /// In ar, this message translates to:
+  /// **'شكوى جديدة'**
+  String get newComplaint;
+
+  /// No description provided for @complaintSubject.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموضوع'**
+  String get complaintSubject;
+
+  /// No description provided for @complaintBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'احكيلنا حصل إيه'**
+  String get complaintBody;
+
+  /// No description provided for @complaintVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزيارة'**
+  String get complaintVisit;
+
+  /// No description provided for @complaintNoVisit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مش على زيارة معينة'**
+  String get complaintNoVisit;
+
+  /// No description provided for @tooShort.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب تفاصيل أكتر'**
+  String get tooShort;
+
+  /// No description provided for @send.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرسال'**
+  String get send;
+
+  /// No description provided for @writeReply.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب رسالة'**
+  String get writeReply;
+
+  /// No description provided for @addPhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة صورة'**
+  String get addPhoto;
+
+  /// No description provided for @ticketNew.
+  ///
+  /// In ar, this message translates to:
+  /// **'جديدة'**
+  String get ticketNew;
+
+  /// No description provided for @ticketInProgress.
+  ///
+  /// In ar, this message translates to:
+  /// **'شغالين عليها'**
+  String get ticketInProgress;
+
+  /// No description provided for @ticketWaiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستنيين ردك'**
+  String get ticketWaiting;
+
+  /// No description provided for @ticketResolved.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتحلت'**
+  String get ticketResolved;
+
+  /// No description provided for @theCenter.
+  ///
+  /// In ar, this message translates to:
+  /// **'المركز'**
+  String get theCenter;
+
+  /// No description provided for @photos.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصور'**
+  String get photos;
+
+  /// No description provided for @rateTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الزيارة كانت عاملة إزاي؟'**
+  String get rateTitle;
+
+  /// No description provided for @rateComment.
+  ///
+  /// In ar, this message translates to:
+  /// **'عايز تقول حاجة؟'**
+  String get rateComment;
+
+  /// No description provided for @rateSend.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابعت التقييم'**
+  String get rateSend;
+
+  /// No description provided for @rateDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'شكرًا على تقييمك'**
+  String get rateDone;
+
+  /// No description provided for @rateStars.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} من 5'**
+  String rateStars(String count);
+
+  /// No description provided for @notices.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنبيهات'**
+  String get notices;
+
+  /// No description provided for @noticesEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش تنبيهات'**
+  String get noticesEmpty;
+
+  /// No description provided for @noticeApproval.
+  ///
+  /// In ar, this message translates to:
+  /// **'محتاجين موافقتك على شغل إضافي في حجز {number}'**
+  String noticeApproval(String number);
+
+  /// No description provided for @noticeReady.
+  ///
+  /// In ar, this message translates to:
+  /// **'عربيتك جاهزة للاستلام، حجز {number}'**
+  String noticeReady(String number);
+
+  /// No description provided for @noticeDelivered.
+  ///
+  /// In ar, this message translates to:
+  /// **'استلمت عربيتك. قيم زيارتك، حجز {number}'**
+  String noticeDelivered(String number);
+
+  /// No description provided for @noticeMoved.
+  ///
+  /// In ar, this message translates to:
+  /// **'المركز غير ميعاد حجز {number} لـ {time}'**
+  String noticeMoved(String number, String time);
+
+  /// No description provided for @noticeCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'المركز لغى حجز {number}'**
+  String noticeCancelled(String number);
+
+  /// No description provided for @noticeTomorrow.
+  ///
+  /// In ar, this message translates to:
+  /// **'بكرة ميعاد صيانتك {time}'**
+  String noticeTomorrow(String time);
+
+  /// No description provided for @noticeInvoice.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتورة {number} نزلت'**
+  String noticeInvoice(String number);
+
+  /// No description provided for @noticeReply.
+  ///
+  /// In ar, this message translates to:
+  /// **'رد جديد على شكوى رقم {number}'**
+  String noticeReply(String number);
+
+  /// No description provided for @noticeDue.
+  ///
+  /// In ar, this message translates to:
+  /// **'{plate} قربت على {service}'**
+  String noticeDue(String plate, String service);
+
+  /// No description provided for @statusNoShow.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما حضرتش'**
+  String get statusNoShow;
+
+  /// No description provided for @closed.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازة'**
+  String get closed;
+
+  /// No description provided for @hoursRange.
+  ///
+  /// In ar, this message translates to:
+  /// **'{open} لـ {close}'**
+  String hoursRange(String open, String close);
+
+  /// No description provided for @errorOffline.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش اتصال بالسيرفر. راجع النت'**
+  String get errorOffline;
+
+  /// No description provided for @errorPriceChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'السعر اتغير. راجعه وأكد تاني'**
+  String get errorPriceChanged;
+
+  /// No description provided for @errorCarBooked.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية دي ليها حجز في نفس الوقت'**
+  String get errorCarBooked;
+
+  /// No description provided for @errorTooManyBookings.
+  ///
+  /// In ar, this message translates to:
+  /// **'عندك 5 حجوزات مفتوحة. ده الحد الأقصى'**
+  String get errorTooManyBookings;
+
+  /// No description provided for @errorBookingClosed.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحجز ده ما ينفعش يتغير دلوقتي. كلم الفرع'**
+  String get errorBookingClosed;
+
+  /// No description provided for @errorCarRegistered.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية دي مسجلة عند المركز باسم حد تاني. كلم المركز'**
+  String get errorCarRegistered;
+
+  /// No description provided for @errorCarAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية دي عندك في الحساب'**
+  String get errorCarAdded;
+
+  /// No description provided for @errorEngineUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم الموتور ده مسجل على عربية تانية. راجعه أو كلم المركز'**
+  String get errorEngineUsed;
+
+  /// No description provided for @errorCarYear.
+  ///
+  /// In ar, this message translates to:
+  /// **'سنة الصنع مش مناسبة للموديل ده'**
+  String get errorCarYear;
+
+  /// No description provided for @errorCarBusy.
+  ///
+  /// In ar, this message translates to:
+  /// **'العربية ليها حجز مفتوح'**
+  String get errorCarBusy;
+
+  /// No description provided for @errorCarInService.
+  ///
+  /// In ar, this message translates to:
+  /// **'استلم عربيتك الأول'**
+  String get errorCarInService;
+
+  /// No description provided for @errorWait.
+  ///
+  /// In ar, this message translates to:
+  /// **'استنى شوية قبل ما تطلب كود تاني'**
+  String get errorWait;
+
+  /// No description provided for @errorContactUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'البيانات دي مستخدمة في حساب تاني'**
+  String get errorContactUsed;
+
+  /// No description provided for @errorAnswered.
+  ///
+  /// In ar, this message translates to:
+  /// **'البند ده اترد عليه خلاص'**
+  String get errorAnswered;
+
+  /// No description provided for @errorPhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابعت صورة JPG أو PNG أصغر من 10 ميجا'**
+  String get errorPhoto;
+
+  /// No description provided for @serviceDueNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصيانة مستحقة دلوقتي'**
+  String get serviceDueNow;
 }
 
 class _AppLocalizationsDelegate

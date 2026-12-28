@@ -42,8 +42,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get codeTitle => 'اكتب الكود';
 
   @override
-  String codeSentBy(String method) {
-    return 'بعتنا كود من 4 أرقام على $method';
+  String codeSentBy(String count, String method) {
+    return 'بعتنا كود من $count أرقام على $method';
   }
 
   @override
@@ -257,11 +257,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get recordsEmpty => 'سجل الصيانة هيظهر هنا بعد أول زيارة';
 
   @override
-  String hours(String open, String close) {
-    return 'من $open لـ $close، والجمعة إجازة';
-  }
-
-  @override
   String get language => 'اللغة';
 
   @override
@@ -287,4 +282,323 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get actionError => 'العملية ما تمتش. جرب تاني';
+
+  @override
+  String get registerTitle => 'أول مرة معانا؟';
+
+  @override
+  String get registerBody => 'كمل بياناتك مرة واحدة بس.';
+
+  @override
+  String get yourName => 'الاسم';
+
+  @override
+  String get nameError => 'اكتب اسمك';
+
+  @override
+  String get createAccount => 'إنشاء الحساب';
+
+  @override
+  String get otherContactTitle => 'عندنا حساب بالبيانات دي';
+
+  @override
+  String otherContactBody(String method) {
+    return 'أكد كمان على $method المسجل عندنا عشان نفتحلك حسابك.';
+  }
+
+  @override
+  String get methodUnavailable => 'الدخول مش متاح دلوقتي. كلم المركز';
+
+  @override
+  String get chassisNumber => 'رقم الشاسيه';
+
+  @override
+  String get chassisHelp => '17 حرف ورقم، مكتوبين في الرخصة';
+
+  @override
+  String get chassisError => 'رقم الشاسيه لازم يكون 17 حرف ورقم';
+
+  @override
+  String get engineNumber => 'رقم الموتور';
+
+  @override
+  String get engineError => 'اكتب رقم الموتور زي ما هو في الرخصة';
+
+  @override
+  String get carVerified => 'المركز طابق الأرقام';
+
+  @override
+  String get carNotVerified => 'المركز هيطابق الأرقام في أول زيارة';
+
+  @override
+  String get removeCar => 'شيل العربية من حسابي';
+
+  @override
+  String get removeCarQuestion => 'تشيل العربية؟';
+
+  @override
+  String get removeCarBody => 'تاريخ الصيانة هيفضل محفوظ عند المركز.';
+
+  @override
+  String dueAtKm(String service, String km) {
+    return '$service عند $km كم';
+  }
+
+  @override
+  String dueOn(String service, String day) {
+    return '$service يوم $day';
+  }
+
+  @override
+  String get nextServices => 'الصيانات الجاية';
+
+  @override
+  String get dueSoon => 'قربت';
+
+  @override
+  String get history => 'تاريخ الصيانة';
+
+  @override
+  String get historyEmpty => 'لسه مفيش زيارات للعربية دي';
+
+  @override
+  String get warranties => 'الضمان';
+
+  @override
+  String warrantyValid(String day) {
+    return 'ساري لحد $day';
+  }
+
+  @override
+  String warrantyEnded(String day) {
+    return 'انتهى $day';
+  }
+
+  @override
+  String engineIs(String number) {
+    return 'موتور $number';
+  }
+
+  @override
+  String get invoices => 'الفواتير';
+
+  @override
+  String get invoicesEmpty => 'لسه مفيش فواتير';
+
+  @override
+  String invoiceNumber(String number) {
+    return 'فاتورة $number';
+  }
+
+  @override
+  String get showInvoice => 'شوف الفاتورة';
+
+  @override
+  String get paid => 'مدفوعة';
+
+  @override
+  String leftToPay(String amount) {
+    return 'باقي $amount';
+  }
+
+  @override
+  String get discount => 'خصم';
+
+  @override
+  String vatIncluded(String rate) {
+    return 'منها ضريبة $rate%';
+  }
+
+  @override
+  String get credited => 'إشعار خصم';
+
+  @override
+  String taxNumber(String number) {
+    return 'رقم التسجيل الضريبي $number';
+  }
+
+  @override
+  String quantity(String name, String count) {
+    return '$name × $count';
+  }
+
+  @override
+  String get complaints => 'الشكاوى';
+
+  @override
+  String get complaintsEmpty => 'لو في أي مشكلة ابعتلنا هنا وهنرد عليك';
+
+  @override
+  String get newComplaint => 'شكوى جديدة';
+
+  @override
+  String get complaintSubject => 'الموضوع';
+
+  @override
+  String get complaintBody => 'احكيلنا حصل إيه';
+
+  @override
+  String get complaintVisit => 'الزيارة';
+
+  @override
+  String get complaintNoVisit => 'مش على زيارة معينة';
+
+  @override
+  String get tooShort => 'اكتب تفاصيل أكتر';
+
+  @override
+  String get send => 'إرسال';
+
+  @override
+  String get writeReply => 'اكتب رسالة';
+
+  @override
+  String get addPhoto => 'إضافة صورة';
+
+  @override
+  String get ticketNew => 'جديدة';
+
+  @override
+  String get ticketInProgress => 'شغالين عليها';
+
+  @override
+  String get ticketWaiting => 'مستنيين ردك';
+
+  @override
+  String get ticketResolved => 'اتحلت';
+
+  @override
+  String get theCenter => 'المركز';
+
+  @override
+  String get photos => 'الصور';
+
+  @override
+  String get rateTitle => 'الزيارة كانت عاملة إزاي؟';
+
+  @override
+  String get rateComment => 'عايز تقول حاجة؟';
+
+  @override
+  String get rateSend => 'ابعت التقييم';
+
+  @override
+  String get rateDone => 'شكرًا على تقييمك';
+
+  @override
+  String rateStars(String count) {
+    return '$count من 5';
+  }
+
+  @override
+  String get notices => 'التنبيهات';
+
+  @override
+  String get noticesEmpty => 'مفيش تنبيهات';
+
+  @override
+  String noticeApproval(String number) {
+    return 'محتاجين موافقتك على شغل إضافي في حجز $number';
+  }
+
+  @override
+  String noticeReady(String number) {
+    return 'عربيتك جاهزة للاستلام، حجز $number';
+  }
+
+  @override
+  String noticeDelivered(String number) {
+    return 'استلمت عربيتك. قيم زيارتك، حجز $number';
+  }
+
+  @override
+  String noticeMoved(String number, String time) {
+    return 'المركز غير ميعاد حجز $number لـ $time';
+  }
+
+  @override
+  String noticeCancelled(String number) {
+    return 'المركز لغى حجز $number';
+  }
+
+  @override
+  String noticeTomorrow(String time) {
+    return 'بكرة ميعاد صيانتك $time';
+  }
+
+  @override
+  String noticeInvoice(String number) {
+    return 'فاتورة $number نزلت';
+  }
+
+  @override
+  String noticeReply(String number) {
+    return 'رد جديد على شكوى رقم $number';
+  }
+
+  @override
+  String noticeDue(String plate, String service) {
+    return '$plate قربت على $service';
+  }
+
+  @override
+  String get statusNoShow => 'ما حضرتش';
+
+  @override
+  String get closed => 'إجازة';
+
+  @override
+  String hoursRange(String open, String close) {
+    return '$open لـ $close';
+  }
+
+  @override
+  String get errorOffline => 'مفيش اتصال بالسيرفر. راجع النت';
+
+  @override
+  String get errorPriceChanged => 'السعر اتغير. راجعه وأكد تاني';
+
+  @override
+  String get errorCarBooked => 'العربية دي ليها حجز في نفس الوقت';
+
+  @override
+  String get errorTooManyBookings => 'عندك 5 حجوزات مفتوحة. ده الحد الأقصى';
+
+  @override
+  String get errorBookingClosed => 'الحجز ده ما ينفعش يتغير دلوقتي. كلم الفرع';
+
+  @override
+  String get errorCarRegistered =>
+      'العربية دي مسجلة عند المركز باسم حد تاني. كلم المركز';
+
+  @override
+  String get errorCarAdded => 'العربية دي عندك في الحساب';
+
+  @override
+  String get errorEngineUsed =>
+      'رقم الموتور ده مسجل على عربية تانية. راجعه أو كلم المركز';
+
+  @override
+  String get errorCarYear => 'سنة الصنع مش مناسبة للموديل ده';
+
+  @override
+  String get errorCarBusy => 'العربية ليها حجز مفتوح';
+
+  @override
+  String get errorCarInService => 'استلم عربيتك الأول';
+
+  @override
+  String get errorWait => 'استنى شوية قبل ما تطلب كود تاني';
+
+  @override
+  String get errorContactUsed => 'البيانات دي مستخدمة في حساب تاني';
+
+  @override
+  String get errorAnswered => 'البند ده اترد عليه خلاص';
+
+  @override
+  String get errorPhoto => 'ابعت صورة JPG أو PNG أصغر من 10 ميجا';
+
+  @override
+  String get serviceDueNow => 'الصيانة مستحقة دلوقتي';
 }

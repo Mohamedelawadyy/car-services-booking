@@ -12,13 +12,14 @@ void main() {
     WidgetTester tester,
     String brandId, {
     OtpSettings settings = const OtpSettings(primary: OtpMethod.whatsapp),
+    DemoRepository? repository,
   }) async {
     tester.view
       ..physicalSize = const Size(360, 740)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final state = AppState(
-      DemoRepository(settings: settings),
+      repository ?? DemoRepository(settings: settings),
       locale: const Locale('en'),
     );
     await tester.pumpWidget(
@@ -96,5 +97,106 @@ void main() {
     await tester.enterText(find.byKey(const Key('identifier')), '01012345678');
     await tapText(tester, 'Send code by email');
     expect(find.text('Enter a valid email'), findsOneWidget);
+  });
+
+  testWidgets('a new customer fills in the details and adds a car', (
+    tester,
+  ) async {
+    final repository = DemoRepository(newCustomer: true);
+    final state = await pumpApp(
+      tester,
+      brandIds().first,
+      repository: repository,
+    );
+    await signIn(tester);
+    await tester.enterText(find.byKey(const Key('name')), 'Mona Fouad');
+    await tester.enterText(find.byKey(const Key('otherContact')), '010');
+    await tapText(tester, 'Create account');
+    expect(find.text('Enter a valid email'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('otherContact')), 'm@x.com');
+    await tapText(tester, 'Create account');
+    expect(state.customer.name, 'Mona Fouad');
+
+    await tapText(tester, 'Account');
+    await tapText(tester, 'My cars');
+    await tapText(tester, 'Add a car');
+    await tapText(tester, 'Model');
+    await tapText(tester, 'Demo Sedan');
+    for (final (key, text) in [
+      ('year', '2023'),
+      ('plate', 'س ط ر 1234'),
+      ('chassis', 'TEST 123'),
+      ('engine', 'g4la-204417'),
+      ('odometer', '١٢٠٠٠'),
+    ]) {
+      final field = find.byKey(Key(key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+    }
+    await tapText(tester, 'Save');
+    expect(state.vehicles, isEmpty);
+    await tester.enterText(
+      find.byKey(const Key('chassis')),
+      'testxsedan2204821',
+    );
+    await tapText(tester, 'Save');
+    expect(state.vehicles.single.chassisNumber, 'TESTXSEDAN2204821');
+    expect(state.vehicles.single.engineNumber, 'G4LA204417');
+    expect(state.vehicles.single.odometerKm, 12000);
+  });
+
+  testWidgets('agrees to extra work, gets the invoice, then complains', (
+    tester,
+  ) async {
+    final repository = DemoRepository();
+    final state = await pumpApp(
+      tester,
+      brandIds().first,
+      repository: repository,
+    );
+    final branch = (await repository.branches()).first;
+    final service = (await repository.services())[1];
+    final day = DateTime.now().add(const Duration(days: 1));
+    final open = [
+      for (var i = 0; i < 3; i++)
+        ...await repository.slots(branch, [
+          service,
+        ], DateTime(day.year, day.month, day.day + i)),
+    ].firstWhere((s) => s.available);
+    final booking = await repository.book(
+      vehicle: (await repository.vehicles()).first,
+      services: [service],
+      branch: branch,
+      start: open.start,
+    );
+    for (var i = 0; i < 3; i++) {
+      repository.advanceNextBooking();
+    }
+    await signIn(tester);
+    expect(state.unreadNotices, 1);
+
+    await tester.tap(find.byTooltip('Notifications').first);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Booking 1043 needs your approval for extra work');
+    expect(state.unreadNotices, 0);
+    await tapText(tester, 'Approve');
+    expect(state.bookingById(booking.id)!.total, 1200 + 1450);
+
+    repository
+      ..advanceNextBooking()
+      ..advanceNextBooking();
+    await state.reload();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('2 of 5'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Send rating');
+    expect(state.bookingById(booking.id)!.stars, 2);
+    // The thank-you message covers the button for a while.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Show the invoice');
+    expect(find.text('EGP 2,650'), findsOneWidget);
+    expect(find.text('Of which 14% VAT'), findsOneWidget);
+    expect(await repository.tickets(), hasLength(1));
   });
 }

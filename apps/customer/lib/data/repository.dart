@@ -1,35 +1,70 @@
+import 'dart:typed_data';
+
 import 'models.dart';
 
-/// Thrown when the slot was taken between showing it and confirming it.
-class SlotUnavailableException implements Exception {
-  const SlotUnavailableException();
+/// The server refused, and says why. Screens show their own text for [code].
+class ApiException implements Exception {
+  const ApiException(this.code);
+
+  final String code;
+
+  static const slotUnavailable = 'slot_unavailable';
+  static const wrongCode = 'wrong_code';
+  static const signedOut = 'session_ended';
+
+  @override
+  String toString() => 'ApiException: $code';
 }
 
-/// The app's only door to the backend. The prototype uses `DemoRepository`;
-/// the real app will add an implementation that calls the API.
+/// The app's only door to the backend. The real app uses `ApiRepository`, and
+/// the web preview and most tests use `DemoRepository`.
 abstract interface class CarServiceRepository {
   /// The code to type when no message is really sent, or null in production.
   String? get demoCode;
 
+  /// Called when the server ends the session.
+  set onSignedOut(void Function() callback);
+
+  /// Whether a session from an earlier run is still there.
+  Future<bool> restoreSession();
   Future<OtpSettings> otpSettings();
   Future<void> sendCode(OtpMethod method, String identifier);
-  Future<bool> verifyCode(String code);
 
-  Future<List<Vehicle>> vehicles();
-  Future<Vehicle> addVehicle({
-    required String model,
-    required int year,
-    required String plate,
-    required int odometerKm,
+  /// Throws [ApiException.wrongCode].
+  Future<SignInResult> verifyCode(String code);
+
+  /// After [RegistrationNeeded]. The confirmed contact is already known, so
+  /// only the other one is given.
+  Future<void> register({
+    required String name,
+    required String otherContact,
+    required String languageCode,
   });
+  Future<void> signOut();
+  Future<Customer> customer();
+  Future<void> setLanguage(String languageCode);
+  Future<void> deleteAccount();
 
-  Future<List<CarService>> services();
+  Future<List<CarModel>> carModels();
+  Future<List<Vehicle>> vehicles();
+  Future<Vehicle> addVehicle(NewVehicle vehicle);
+  Future<void> removeVehicle(Vehicle vehicle);
+  Future<CarHistory> history(Vehicle vehicle);
+
+  /// Prices can differ by car model and by branch.
+  Future<List<CarService>> services({Vehicle? vehicle, Branch? branch});
   Future<List<Branch>> branches();
-  Future<List<TimeSlot>> slots(Branch branch, DateTime day);
+
+  /// [day] is a date without a time. Empty when the branch is closed.
+  Future<List<TimeSlot>> slots(
+    Branch branch,
+    List<CarService> services,
+    DateTime day,
+  );
 
   Future<List<Booking>> bookings();
 
-  /// Throws [SlotUnavailableException] if the slot is full.
+  /// Throws [ApiException.slotUnavailable] if the time was just taken.
   Future<Booking> book({
     required Vehicle vehicle,
     required List<CarService> services,
@@ -37,10 +72,30 @@ abstract interface class CarServiceRepository {
     required DateTime start,
   });
 
-  /// Throws [SlotUnavailableException] if the slot is full.
-  Future<Booking> reschedule(Booking booking, DateTime start);
-  Future<Booking> cancel(Booking booking);
-  Future<Booking> decideExtraWork(Booking booking, {required bool approve});
+  /// Throws [ApiException.slotUnavailable] if the time was just taken.
+  Future<void> reschedule(Booking booking, DateTime start);
+  Future<void> cancel(Booking booking);
+  Future<void> decide(Booking booking, WorkItem item, {required bool approve});
+  Future<void> rate(Booking booking, int stars, String comment);
+  Future<Uint8List> workPhoto(Booking booking, WorkPhoto photo);
 
-  Future<void> deleteAccount();
+  Future<List<InvoiceSummary>> invoices();
+  Future<Invoice> invoice(String id);
+
+  Future<List<Ticket>> tickets();
+  Future<Ticket> openTicket({
+    required String subject,
+    required String body,
+    Booking? booking,
+  });
+  Future<Ticket> writeToTicket(Ticket ticket, String body);
+  Future<Ticket> addTicketPhoto(Ticket ticket, Uint8List photo);
+  Future<Uint8List> ticketPhoto(
+    Ticket ticket,
+    TicketMessage message,
+    int index,
+  );
+
+  Future<List<Notice>> notices();
+  Future<void> markNoticesRead();
 }

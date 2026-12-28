@@ -17,9 +17,12 @@
   "methodSms": "رسالة SMS",
   "methodEmail": "الإيميل",
   "codeTitle": "اكتب الكود",
-  "codeSentBy": "بعتنا كود من 4 أرقام على {method}",
+  "codeSentBy": "بعتنا كود من {count} أرقام على {method}",
   "@codeSentBy": {
     "placeholders": {
+      "count": {
+        "type": "String"
+      },
       "method": {
         "type": "String"
       }
@@ -155,8 +158,253 @@
   "cancelBody": "الميعاد هيبقى متاح لعميل تاني.",
   "bookingsEmpty": "لسه مفيش حجوزات مفتوحة",
   "recordsEmpty": "سجل الصيانة هيظهر هنا بعد أول زيارة",
-  "hours": "من {open} لـ {close}، والجمعة إجازة",
-  "@hours": {
+  "language": "اللغة",
+  "languageOther": "English",
+  "logout": "تسجيل الخروج",
+  "deleteAccount": "حذف الحساب",
+  "deleteQuestion": "تحذف حسابك؟",
+  "deleteBody": "بيانات عربياتك وحجوزاتك هتتمسح ومش هترجع.",
+  "loadError": "حصلت مشكلة في التحميل",
+  "retry": "جرب تاني",
+  "actionError": "العملية ما تمتش. جرب تاني",
+  "registerTitle": "أول مرة معانا؟",
+  "registerBody": "كمل بياناتك مرة واحدة بس.",
+  "yourName": "الاسم",
+  "nameError": "اكتب اسمك",
+  "createAccount": "إنشاء الحساب",
+  "otherContactTitle": "عندنا حساب بالبيانات دي",
+  "otherContactBody": "أكد كمان على {method} المسجل عندنا عشان نفتحلك حسابك.",
+  "@otherContactBody": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "methodUnavailable": "الدخول مش متاح دلوقتي. كلم المركز",
+  "chassisNumber": "رقم الشاسيه",
+  "chassisHelp": "17 حرف ورقم، مكتوبين في الرخصة",
+  "chassisError": "رقم الشاسيه لازم يكون 17 حرف ورقم",
+  "engineNumber": "رقم الموتور",
+  "engineError": "اكتب رقم الموتور زي ما هو في الرخصة",
+  "carVerified": "المركز طابق الأرقام",
+  "carNotVerified": "المركز هيطابق الأرقام في أول زيارة",
+  "removeCar": "شيل العربية من حسابي",
+  "removeCarQuestion": "تشيل العربية؟",
+  "removeCarBody": "تاريخ الصيانة هيفضل محفوظ عند المركز.",
+  "dueAtKm": "{service} عند {km} كم",
+  "@dueAtKm": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "dueOn": "{service} يوم {day}",
+  "@dueOn": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "nextServices": "الصيانات الجاية",
+  "dueSoon": "قربت",
+  "history": "تاريخ الصيانة",
+  "historyEmpty": "لسه مفيش زيارات للعربية دي",
+  "warranties": "الضمان",
+  "warrantyValid": "ساري لحد {day}",
+  "@warrantyValid": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "warrantyEnded": "انتهى {day}",
+  "@warrantyEnded": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "engineIs": "موتور {number}",
+  "@engineIs": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices": "الفواتير",
+  "invoicesEmpty": "لسه مفيش فواتير",
+  "invoiceNumber": "فاتورة {number}",
+  "@invoiceNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "showInvoice": "شوف الفاتورة",
+  "paid": "مدفوعة",
+  "leftToPay": "باقي {amount}",
+  "@leftToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "discount": "خصم",
+  "vatIncluded": "منها ضريبة {rate}%",
+  "@vatIncluded": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "credited": "إشعار خصم",
+  "taxNumber": "رقم التسجيل الضريبي {number}",
+  "@taxNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "quantity": "{name} × {count}",
+  "@quantity": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "complaints": "الشكاوى",
+  "complaintsEmpty": "لو في أي مشكلة ابعتلنا هنا وهنرد عليك",
+  "newComplaint": "شكوى جديدة",
+  "complaintSubject": "الموضوع",
+  "complaintBody": "احكيلنا حصل إيه",
+  "complaintVisit": "الزيارة",
+  "complaintNoVisit": "مش على زيارة معينة",
+  "tooShort": "اكتب تفاصيل أكتر",
+  "send": "إرسال",
+  "writeReply": "اكتب رسالة",
+  "addPhoto": "إضافة صورة",
+  "ticketNew": "جديدة",
+  "ticketInProgress": "شغالين عليها",
+  "ticketWaiting": "مستنيين ردك",
+  "ticketResolved": "اتحلت",
+  "theCenter": "المركز",
+  "photos": "الصور",
+  "rateTitle": "الزيارة كانت عاملة إزاي؟",
+  "rateComment": "عايز تقول حاجة؟",
+  "rateSend": "ابعت التقييم",
+  "rateDone": "شكرًا على تقييمك",
+  "rateStars": "{count} من 5",
+  "@rateStars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "notices": "التنبيهات",
+  "noticesEmpty": "مفيش تنبيهات",
+  "noticeApproval": "محتاجين موافقتك على شغل إضافي في حجز {number}",
+  "@noticeApproval": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeReady": "عربيتك جاهزة للاستلام، حجز {number}",
+  "@noticeReady": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeDelivered": "استلمت عربيتك. قيم زيارتك، حجز {number}",
+  "@noticeDelivered": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeMoved": "المركز غير ميعاد حجز {number} لـ {time}",
+  "@noticeMoved": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeCancelled": "المركز لغى حجز {number}",
+  "@noticeCancelled": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeTomorrow": "بكرة ميعاد صيانتك {time}",
+  "@noticeTomorrow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeInvoice": "فاتورة {number} نزلت",
+  "@noticeInvoice": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeReply": "رد جديد على شكوى رقم {number}",
+  "@noticeReply": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeDue": "{plate} قربت على {service}",
+  "@noticeDue": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      },
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "statusNoShow": "ما حضرتش",
+  "closed": "إجازة",
+  "hoursRange": "{open} لـ {close}",
+  "@hoursRange": {
     "placeholders": {
       "open": {
         "type": "String"
@@ -166,13 +414,20 @@
       }
     }
   },
-  "language": "اللغة",
-  "languageOther": "English",
-  "logout": "تسجيل الخروج",
-  "deleteAccount": "حذف الحساب",
-  "deleteQuestion": "تحذف حسابك؟",
-  "deleteBody": "بيانات عربياتك وحجوزاتك هتتمسح ومش هترجع.",
-  "loadError": "حصلت مشكلة في التحميل",
-  "retry": "جرب تاني",
-  "actionError": "العملية ما تمتش. جرب تاني"
+  "errorOffline": "مفيش اتصال بالسيرفر. راجع النت",
+  "errorPriceChanged": "السعر اتغير. راجعه وأكد تاني",
+  "errorCarBooked": "العربية دي ليها حجز في نفس الوقت",
+  "errorTooManyBookings": "عندك 5 حجوزات مفتوحة. ده الحد الأقصى",
+  "errorBookingClosed": "الحجز ده ما ينفعش يتغير دلوقتي. كلم الفرع",
+  "errorCarRegistered": "العربية دي مسجلة عند المركز باسم حد تاني. كلم المركز",
+  "errorCarAdded": "العربية دي عندك في الحساب",
+  "errorEngineUsed": "رقم الموتور ده مسجل على عربية تانية. راجعه أو كلم المركز",
+  "errorCarYear": "سنة الصنع مش مناسبة للموديل ده",
+  "errorCarBusy": "العربية ليها حجز مفتوح",
+  "errorCarInService": "استلم عربيتك الأول",
+  "errorWait": "استنى شوية قبل ما تطلب كود تاني",
+  "errorContactUsed": "البيانات دي مستخدمة في حساب تاني",
+  "errorAnswered": "البند ده اترد عليه خلاص",
+  "errorPhoto": "ابعت صورة JPG أو PNG أصغر من 10 ميجا",
+  "serviceDueNow": "الصيانة مستحقة دلوقتي"
 }

@@ -1,7 +1,9 @@
+import 'dart:typed_data';
+
 import 'models.dart';
 import 'repository.dart';
 
-/// In-memory data for the prototype. Nothing is sent or stored.
+/// In-memory data for the web preview and the tests. Nothing is sent or stored.
 class DemoRepository implements CarServiceRepository {
   DemoRepository({
     DateTime Function()? now,
@@ -9,6 +11,7 @@ class DemoRepository implements CarServiceRepository {
       primary: OtpMethod.whatsapp,
       fallback: OtpMethod.sms,
     ),
+    this.newCustomer = false,
   }) : _now = now ?? DateTime.now {
     _reset();
   }
@@ -18,37 +21,74 @@ class DemoRepository implements CarServiceRepository {
   /// Changed by the preview's dashboard panel.
   OtpSettings settings;
 
+  /// Asks for the details after the code, like the first time.
+  bool newCustomer;
+
+  late Customer _customer;
   late List<Vehicle> _vehicles;
   late List<Booking> _bookings;
+  late List<Ticket> _tickets;
+  late List<Notice> _notices;
   var _nextId = 1043;
 
   void _reset() {
-    _vehicles = const [
+    _customer = const Customer(
+      name: 'Demo',
+      phone: '01000000000',
+      email: 'name@example.com',
+    );
+    final visit = _now().subtract(const Duration(days: 164));
+    final visitDay = DateTime(visit.year, visit.month, visit.day, 10);
+    _vehicles = [
       Vehicle(
         id: 'v1',
-        model: 'Hatchback',
+        model: _models.first,
         year: 2022,
         plate: 'س ط ر 4821',
         odometerKm: 38600,
-        nextServiceKm: 40000,
+        chassisNumber: 'TESTXHATCH2204821',
+        engineNumber: 'G4LA204417',
+        verified: true,
+        due: [
+          ServiceDue(service: _services.first.name, atKm: 40000, soon: false),
+        ],
       ),
     ];
-    final visit = _now().subtract(const Duration(days: 164));
     _bookings = [
       Booking(
-        id: '1042',
+        id: 'b1042',
+        number: 1042,
         vehicle: _vehicles.first,
         branch: _branches.first,
         services: [_services[0]],
-        start: DateTime(visit.year, visit.month, visit.day, 10),
+        start: visitDay,
         status: BookingStatus.delivered,
-        basePrice: 2300,
+        expectedTotal: 2300,
+        items: [_itemFor(_services[0], 2300)],
+        invoiceId: 'b1042',
+        stars: 5,
       ),
     ];
+    _tickets = [];
+    _notices = [];
   }
+
+  WorkItem _itemFor(CarService service, num price) => WorkItem(
+    id: 'i-${service.id}',
+    kind: ItemKind.service,
+    name: service.name,
+    total: price,
+    approval: Approval.included,
+  );
 
   @override
   String? get demoCode => '1234';
+
+  @override
+  set onSignedOut(void Function() callback) {}
+
+  @override
+  Future<bool> restoreSession() async => false;
 
   @override
   Future<OtpSettings> otpSettings() async => settings;
@@ -57,42 +97,127 @@ class DemoRepository implements CarServiceRepository {
   Future<void> sendCode(OtpMethod method, String identifier) async {}
 
   @override
-  Future<bool> verifyCode(String code) async => code == demoCode;
+  Future<SignInResult> verifyCode(String code) async {
+    if (code != demoCode) throw const ApiException(ApiException.wrongCode);
+    return newCustomer ? const RegistrationNeeded() : const SignedIn();
+  }
+
+  @override
+  Future<void> register({
+    required String name,
+    required String otherContact,
+    required String languageCode,
+  }) async {
+    newCustomer = false;
+    _customer = Customer(
+      name: name,
+      phone: _customer.phone,
+      email: _customer.email,
+    );
+    _vehicles = [];
+    _bookings = [];
+  }
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<Customer> customer() async => _customer;
+
+  @override
+  Future<void> setLanguage(String languageCode) async {}
+
+  @override
+  Future<void> deleteAccount() async => _reset();
+
+  @override
+  Future<List<CarModel>> carModels() async => _models;
 
   @override
   Future<List<Vehicle>> vehicles() async => List.of(_vehicles);
 
   @override
-  Future<Vehicle> addVehicle({
-    required String model,
-    required int year,
-    required String plate,
-    required int odometerKm,
-  }) async {
-    const serviceIntervalKm = 10000;
+  Future<Vehicle> addVehicle(NewVehicle input) async {
+    const intervalKm = 10000;
     final vehicle = Vehicle(
-      id: 'v${_vehicles.length + 1}',
-      model: model,
-      year: year,
-      plate: plate,
-      odometerKm: odometerKm,
-      nextServiceKm: (odometerKm ~/ serviceIntervalKm + 1) * serviceIntervalKm,
+      id: 'v${_nextId++}',
+      model: input.model,
+      year: input.year,
+      plate: input.plate,
+      odometerKm: input.odometerKm,
+      chassisNumber: input.chassisNumber,
+      engineNumber: input.engineNumber,
+      due: [
+        ServiceDue(
+          service: _services.first.name,
+          atKm: (input.odometerKm ~/ intervalKm + 1) * intervalKm,
+          soon: false,
+        ),
+      ],
     );
     _vehicles = [..._vehicles, vehicle];
     return vehicle;
   }
 
   @override
-  Future<List<CarService>> services() async => _services;
+  Future<void> removeVehicle(Vehicle vehicle) async {
+    if (_bookings.any((b) => b.status.isOpen && b.vehicle.id == vehicle.id)) {
+      throw const ApiException('car_has_bookings');
+    }
+    _vehicles = _vehicles.where((v) => v.id != vehicle.id).toList();
+  }
+
+  @override
+  Future<CarHistory> history(Vehicle vehicle) async {
+    final visits = _bookings.where(
+      (b) => b.vehicle.id == vehicle.id && b.status == BookingStatus.delivered,
+    );
+    return CarHistory(
+      visits: [
+        for (final visit in visits)
+          PastVisit(
+            day: visit.start,
+            odometerKm: vehicle.odometerKm,
+            engineNumber: vehicle.engineNumber,
+            branch: visit.branch.name,
+            work: [
+              for (final item in visit.items)
+                if (item.approval.isAgreed) item.name,
+            ],
+            invoiceId: visit.invoiceId,
+            total: visit.total,
+          ),
+      ],
+      warranties: [
+        for (final visit in visits)
+          for (final item in visit.items)
+            if (item.kind == ItemKind.part && item.approval.isAgreed)
+              Warranty(
+                name: item.name,
+                endsOn: visit.start.add(const Duration(days: 180)),
+                valid: true,
+              ),
+      ],
+    );
+  }
+
+  @override
+  Future<List<CarService>> services({Vehicle? vehicle, Branch? branch}) async =>
+      _services;
 
   @override
   Future<List<Branch>> branches() async => _branches;
 
   @override
-  Future<List<TimeSlot>> slots(Branch branch, DateTime day) async {
-    if (day.weekday == DateTime.friday) return const [];
+  Future<List<TimeSlot>> slots(
+    Branch branch,
+    List<CarService> services,
+    DateTime day,
+  ) async {
+    final hours = branch.hoursOn(day.weekday);
+    if (hours == null) return const [];
     return [
-      for (var hour = branch.openHour; hour < branch.closeHour; hour++)
+      for (var hour = hours.opens ~/ 60; hour < hours.closes ~/ 60; hour++)
         _slot(branch, DateTime(day.year, day.month, day.day, hour)),
     ];
   }
@@ -120,47 +245,179 @@ class DemoRepository implements CarServiceRepository {
     required Branch branch,
     required DateTime start,
   }) async {
-    if (!_slot(branch, start).available) throw const SlotUnavailableException();
+    _claim(branch, start);
+    final number = _nextId++;
     final booking = Booking(
-      id: '${_nextId++}',
+      id: 'b$number',
+      number: number,
       vehicle: vehicle,
       branch: branch,
       services: services,
       start: start,
       status: BookingStatus.confirmed,
-      basePrice: services.fold(0, (sum, s) => sum + s.price),
+      expectedTotal: services.fold(0, (sum, s) => sum + s.price),
+      canChange: true,
     );
     _bookings = [..._bookings, booking];
     return booking;
   }
 
-  @override
-  Future<Booking> reschedule(Booking booking, DateTime start) async {
-    if (!_slot(booking.branch, start).available) {
-      throw const SlotUnavailableException();
+  void _claim(Branch branch, DateTime start) {
+    if (!_slot(branch, start).available) {
+      throw const ApiException(ApiException.slotUnavailable);
     }
-    return _replace(booking.copyWith(start: start));
   }
 
   @override
-  Future<Booking> cancel(Booking booking) async =>
-      _replace(booking.copyWith(status: BookingStatus.cancelled));
+  Future<void> reschedule(Booking booking, DateTime start) async {
+    _claim(booking.branch, start);
+    _replace(booking.copyWith(start: start));
+  }
 
   @override
-  Future<Booking> decideExtraWork(
-    Booking booking, {
+  Future<void> cancel(Booking booking) async {
+    _replace(booking.copyWith(status: BookingStatus.cancelled));
+  }
+
+  @override
+  Future<void> decide(
+    Booking booking,
+    WorkItem item, {
     required bool approve,
-  }) async => _replace(
-    booking.copyWith(
-      status: BookingStatus.inProgress,
-      extraWork: booking.extraWork!.withState(
-        approve ? ApprovalState.approved : ApprovalState.rejected,
+  }) async {
+    final items = [
+      for (final i in booking.items)
+        i.id == item.id
+            ? i.withApproval(approve ? Approval.approved : Approval.rejected)
+            : i,
+    ];
+    final waiting = items.any((i) => i.approval == Approval.pending);
+    _replace(
+      booking.copyWith(
+        items: items,
+        status: waiting ? null : BookingStatus.inProgress,
       ),
-    ),
+    );
+  }
+
+  @override
+  Future<void> rate(Booking booking, int stars, String comment) async {
+    _replace(booking.copyWith(stars: stars));
+    if (stars > 2) return;
+    await openTicket(
+      subject: 'تقييم $stars من 5',
+      body: comment.isEmpty ? '-' : comment,
+    );
+  }
+
+  @override
+  Future<Uint8List> workPhoto(Booking booking, WorkPhoto photo) =>
+      throw const ApiException('not_found');
+
+  @override
+  Future<List<InvoiceSummary>> invoices() async => [
+    for (final booking in await bookings())
+      if (booking.invoiceId != null) await invoice(booking.id),
+  ];
+
+  @override
+  Future<Invoice> invoice(String id) async {
+    final booking = _bookings.firstWhere((b) => b.id == id);
+    const rate = 14;
+    final cents = (booking.total * 100 * rate / (100 + rate)).round();
+    return Invoice(
+      id: id,
+      number: '${booking.start.year}-${booking.number}',
+      issuedAt: booking.start,
+      plate: booking.vehicle.plate,
+      total: booking.total,
+      credited: 0,
+      paid: booking.total,
+      balance: 0,
+      businessName: const LocalizedText('مركز تجريبي', 'Demo center'),
+      branch: booking.branch.name,
+      car: booking.vehicle.title,
+      items: booking.items.where((i) => i.approval.isAgreed).toList(),
+      discount: 0,
+      vatRate: rate,
+      vatAmount: cents / 100,
+    );
+  }
+
+  @override
+  Future<List<Ticket>> tickets() async => _tickets;
+
+  @override
+  Future<Ticket> openTicket({
+    required String subject,
+    required String body,
+    Booking? booking,
+  }) async {
+    final number = 301 + _tickets.length;
+    final ticket = Ticket(
+      id: 't$number',
+      number: number,
+      subject: subject,
+      status: TicketStatus.open,
+      updatedAt: _now(),
+      messages: [_message(body)],
+    );
+    _tickets = [ticket, ..._tickets];
+    return ticket;
+  }
+
+  TicketMessage _message(String body, {int photos = 0}) => TicketMessage(
+    id: 'm${_nextId++}',
+    fromCenter: false,
+    body: body,
+    sentAt: _now(),
+    photos: photos,
   );
 
+  Ticket _write(Ticket ticket, TicketMessage message) {
+    final written = Ticket(
+      id: ticket.id,
+      number: ticket.number,
+      subject: ticket.subject,
+      status: ticket.status,
+      updatedAt: _now(),
+      messages: [...ticket.messages, message],
+    );
+    _tickets = [for (final t in _tickets) t.id == ticket.id ? written : t];
+    return written;
+  }
+
   @override
-  Future<void> deleteAccount() async => _reset();
+  Future<Ticket> writeToTicket(Ticket ticket, String body) async =>
+      _write(ticket, _message(body));
+
+  @override
+  Future<Ticket> addTicketPhoto(Ticket ticket, Uint8List photo) =>
+      throw const ApiException('not_found');
+
+  @override
+  Future<Uint8List> ticketPhoto(
+    Ticket ticket,
+    TicketMessage message,
+    int index,
+  ) => throw const ApiException('not_found');
+
+  @override
+  Future<List<Notice>> notices() async => _notices;
+
+  @override
+  Future<void> markNoticesRead() async {
+    _notices = [
+      for (final n in _notices)
+        Notice(
+          kind: n.kind,
+          at: n.at,
+          read: true,
+          number: n.number,
+          targetId: n.targetId,
+        ),
+    ];
+  }
 
   /// Plays the center's part: moves the nearest open booking one step on.
   /// Returns null when nothing can move, including while the customer still has
@@ -172,41 +429,70 @@ class DemoRepository implements CarServiceRepository {
     final booking = open.first;
     return switch (booking.status) {
       BookingStatus.confirmed => _replace(
-        booking.copyWith(status: BookingStatus.received),
+        booking.copyWith(
+          status: BookingStatus.received,
+          items: [for (final s in booking.services) _itemFor(s, s.price)],
+        ),
       ),
       BookingStatus.received => _replace(
         booking.copyWith(status: BookingStatus.inProgress),
       ),
-      BookingStatus.inProgress when booking.extraWork == null => _replace(
-        booking.copyWith(
-          status: BookingStatus.awaitingApproval,
-          extraWork: _demoExtraWork,
+      BookingStatus.inProgress
+          when booking.items.length == booking.services.length =>
+        _replace(
+          booking.copyWith(
+            status: BookingStatus.awaitingApproval,
+            items: [...booking.items, _demoExtraPart],
+          ),
+          NoticeKind.approvalNeeded,
         ),
-      ),
       BookingStatus.inProgress => _replace(
         booking.copyWith(status: BookingStatus.ready),
+        NoticeKind.carReady,
       ),
       BookingStatus.ready => _replace(
-        booking.copyWith(status: BookingStatus.delivered),
+        booking.copyWith(
+          status: BookingStatus.delivered,
+          invoiceId: booking.id,
+        ),
+        NoticeKind.carDelivered,
       ),
       _ => null,
     };
   }
 
-  Booking _replace(Booking booking) {
+  Booking _replace(Booking booking, [NoticeKind? notice]) {
     _bookings = [for (final b in _bookings) b.id == booking.id ? booking : b];
+    if (notice != null) {
+      _notices = [
+        Notice(
+          kind: notice,
+          at: _now(),
+          read: false,
+          number: '${booking.number}',
+          targetId: booking.id,
+        ),
+        ..._notices,
+      ];
+    }
     return booking;
   }
 }
 
-const _demoExtraWork = ExtraWork(
-  name: LocalizedText('تغيير تيل الفرامل الأمامي', 'Front brake pads'),
-  reason: LocalizedText(
-    'سمك التيل الحالي 2 مم، والحد الآمن 3 مم.',
-    'The pads are at 2 mm. The safe limit is 3 mm.',
-  ),
-  price: 1450,
+const _demoExtraPart = WorkItem(
+  id: 'extra',
+  kind: ItemKind.part,
+  name: LocalizedText('تيل فرامل أمامي', 'Front brake pads'),
+  reason: 'سمك التيل الحالي 2 مم، والحد الآمن 3 مم.',
+  total: 1450,
+  approval: Approval.pending,
 );
+
+const _models = [
+  CarModel(id: 'm1', name: 'Demo Hatchback'),
+  CarModel(id: 'm2', name: 'Demo Sedan'),
+  CarModel(id: 'm3', name: 'Demo SUV'),
+];
 
 const _services = [
   CarService(
@@ -283,8 +569,7 @@ const _branches = [
       'Industrial Zone, Nasr City, Cairo',
     ),
     phone: '0000 000 000',
-    openHour: 9,
-    closeHour: 17,
+    hours: _hours9to17,
   ),
   Branch(
     id: 'b2',
@@ -294,15 +579,39 @@ const _branches = [
       'Central Axis, 6th of October, Giza',
     ),
     phone: '0000 000 000',
-    openHour: 9,
-    closeHour: 18,
+    hours: _hours9to18,
   ),
   Branch(
     id: 'b3',
     name: LocalizedText('فرع الإسكندرية', 'Alexandria'),
     address: LocalizedText('سموحة، الإسكندرية', 'Smouha, Alexandria'),
     phone: '0000 000 000',
-    openHour: 10,
-    closeHour: 17,
+    hours: _hours10to17,
   ),
+];
+
+/// Closed on Friday.
+const List<OpenHours> _hours9to17 = [
+  (weekday: DateTime.saturday, opens: 9 * 60, closes: 17 * 60),
+  (weekday: DateTime.sunday, opens: 9 * 60, closes: 17 * 60),
+  (weekday: DateTime.monday, opens: 9 * 60, closes: 17 * 60),
+  (weekday: DateTime.tuesday, opens: 9 * 60, closes: 17 * 60),
+  (weekday: DateTime.wednesday, opens: 9 * 60, closes: 17 * 60),
+  (weekday: DateTime.thursday, opens: 9 * 60, closes: 17 * 60),
+];
+const List<OpenHours> _hours9to18 = [
+  (weekday: DateTime.saturday, opens: 9 * 60, closes: 18 * 60),
+  (weekday: DateTime.sunday, opens: 9 * 60, closes: 18 * 60),
+  (weekday: DateTime.monday, opens: 9 * 60, closes: 18 * 60),
+  (weekday: DateTime.tuesday, opens: 9 * 60, closes: 18 * 60),
+  (weekday: DateTime.wednesday, opens: 9 * 60, closes: 18 * 60),
+  (weekday: DateTime.thursday, opens: 9 * 60, closes: 18 * 60),
+];
+const List<OpenHours> _hours10to17 = [
+  (weekday: DateTime.saturday, opens: 10 * 60, closes: 17 * 60),
+  (weekday: DateTime.sunday, opens: 10 * 60, closes: 17 * 60),
+  (weekday: DateTime.monday, opens: 10 * 60, closes: 17 * 60),
+  (weekday: DateTime.tuesday, opens: 10 * 60, closes: 17 * 60),
+  (weekday: DateTime.wednesday, opens: 10 * 60, closes: 17 * 60),
+  (weekday: DateTime.thursday, opens: 10 * 60, closes: 17 * 60),
 ];

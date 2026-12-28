@@ -58,7 +58,7 @@ class _PreviewAppState extends State<PreviewApp> {
       return 'العميل لازم يوافق أو يرفض الشغل الإضافي الأول';
     }
     await _state.reloadBookings();
-    return 'حالة الحجز ${open.id} اتحدثت';
+    return 'حالة الحجز ${open.number} اتحدثت';
   }
 
   @override

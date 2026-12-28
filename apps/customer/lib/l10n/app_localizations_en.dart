@@ -42,8 +42,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeTitle => 'Enter the code';
 
   @override
-  String codeSentBy(String method) {
-    return 'We sent a 4-digit code by $method';
+  String codeSentBy(String count, String method) {
+    return 'We sent a $count-digit code by $method';
   }
 
   @override
@@ -258,11 +258,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your service history appears here after the first visit';
 
   @override
-  String hours(String open, String close) {
-    return '$open to $close, closed Friday';
-  }
-
-  @override
   String get language => 'Language';
 
   @override
@@ -288,4 +283,328 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get actionError => 'That did not go through. Try again';
+
+  @override
+  String get registerTitle => 'New here?';
+
+  @override
+  String get registerBody => 'Fill in your details once.';
+
+  @override
+  String get yourName => 'Name';
+
+  @override
+  String get nameError => 'Enter your name';
+
+  @override
+  String get createAccount => 'Create account';
+
+  @override
+  String get otherContactTitle => 'We know this contact';
+
+  @override
+  String otherContactBody(String method) {
+    return 'Confirm the $method we have on file too, to open your account.';
+  }
+
+  @override
+  String get methodUnavailable =>
+      'Signing in is not available now. Call the center';
+
+  @override
+  String get chassisNumber => 'Chassis number';
+
+  @override
+  String get chassisHelp => '17 letters and digits, on the licence';
+
+  @override
+  String get chassisError => 'The chassis number has 17 letters and digits';
+
+  @override
+  String get engineNumber => 'Engine number';
+
+  @override
+  String get engineError => 'Enter the engine number as on the licence';
+
+  @override
+  String get carVerified => 'Numbers checked by the center';
+
+  @override
+  String get carNotVerified =>
+      'The center checks the numbers on the first visit';
+
+  @override
+  String get removeCar => 'Remove this car';
+
+  @override
+  String get removeCarQuestion => 'Remove this car?';
+
+  @override
+  String get removeCarBody => 'The center keeps its service history.';
+
+  @override
+  String dueAtKm(String service, String km) {
+    return '$service at $km km';
+  }
+
+  @override
+  String dueOn(String service, String day) {
+    return '$service on $day';
+  }
+
+  @override
+  String get nextServices => 'Coming up';
+
+  @override
+  String get dueSoon => 'Soon';
+
+  @override
+  String get history => 'Service history';
+
+  @override
+  String get historyEmpty => 'No visits for this car yet';
+
+  @override
+  String get warranties => 'Warranties';
+
+  @override
+  String warrantyValid(String day) {
+    return 'Valid until $day';
+  }
+
+  @override
+  String warrantyEnded(String day) {
+    return 'Ended $day';
+  }
+
+  @override
+  String engineIs(String number) {
+    return 'Engine $number';
+  }
+
+  @override
+  String get invoices => 'Invoices';
+
+  @override
+  String get invoicesEmpty => 'No invoices yet';
+
+  @override
+  String invoiceNumber(String number) {
+    return 'Invoice $number';
+  }
+
+  @override
+  String get showInvoice => 'Show the invoice';
+
+  @override
+  String get paid => 'Paid';
+
+  @override
+  String leftToPay(String amount) {
+    return '$amount left to pay';
+  }
+
+  @override
+  String get discount => 'Discount';
+
+  @override
+  String vatIncluded(String rate) {
+    return 'Of which $rate% VAT';
+  }
+
+  @override
+  String get credited => 'Credit note';
+
+  @override
+  String taxNumber(String number) {
+    return 'Tax number $number';
+  }
+
+  @override
+  String quantity(String name, String count) {
+    return '$name × $count';
+  }
+
+  @override
+  String get complaints => 'Complaints';
+
+  @override
+  String get complaintsEmpty => 'If something is wrong, write to us here';
+
+  @override
+  String get newComplaint => 'New complaint';
+
+  @override
+  String get complaintSubject => 'Subject';
+
+  @override
+  String get complaintBody => 'Tell us what happened';
+
+  @override
+  String get complaintVisit => 'Visit';
+
+  @override
+  String get complaintNoVisit => 'Not about a visit';
+
+  @override
+  String get tooShort => 'Write a little more';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get writeReply => 'Write a message';
+
+  @override
+  String get addPhoto => 'Add a photo';
+
+  @override
+  String get ticketNew => 'New';
+
+  @override
+  String get ticketInProgress => 'In progress';
+
+  @override
+  String get ticketWaiting => 'Waiting for you';
+
+  @override
+  String get ticketResolved => 'Solved';
+
+  @override
+  String get theCenter => 'The center';
+
+  @override
+  String get photos => 'Photos';
+
+  @override
+  String get rateTitle => 'How was the visit?';
+
+  @override
+  String get rateComment => 'Anything to add?';
+
+  @override
+  String get rateSend => 'Send rating';
+
+  @override
+  String get rateDone => 'Thank you for the rating';
+
+  @override
+  String rateStars(String count) {
+    return '$count of 5';
+  }
+
+  @override
+  String get notices => 'Notifications';
+
+  @override
+  String get noticesEmpty => 'No notifications';
+
+  @override
+  String noticeApproval(String number) {
+    return 'Booking $number needs your approval for extra work';
+  }
+
+  @override
+  String noticeReady(String number) {
+    return 'Your car is ready, booking $number';
+  }
+
+  @override
+  String noticeDelivered(String number) {
+    return 'You have your car back. Rate your visit, booking $number';
+  }
+
+  @override
+  String noticeMoved(String number, String time) {
+    return 'The center moved booking $number to $time';
+  }
+
+  @override
+  String noticeCancelled(String number) {
+    return 'The center cancelled booking $number';
+  }
+
+  @override
+  String noticeTomorrow(String time) {
+    return 'Your service is tomorrow, $time';
+  }
+
+  @override
+  String noticeInvoice(String number) {
+    return 'Invoice $number is out';
+  }
+
+  @override
+  String noticeReply(String number) {
+    return 'New answer to complaint $number';
+  }
+
+  @override
+  String noticeDue(String plate, String service) {
+    return '$plate is due soon: $service';
+  }
+
+  @override
+  String get statusNoShow => 'Missed';
+
+  @override
+  String get closed => 'Closed';
+
+  @override
+  String hoursRange(String open, String close) {
+    return '$open to $close';
+  }
+
+  @override
+  String get errorOffline => 'No connection to the server. Check your internet';
+
+  @override
+  String get errorPriceChanged =>
+      'The price has changed. Check it and confirm again';
+
+  @override
+  String get errorCarBooked => 'This car has a booking at that time';
+
+  @override
+  String get errorTooManyBookings =>
+      'You have 5 open bookings, which is the limit';
+
+  @override
+  String get errorBookingClosed =>
+      'This booking can no longer be changed. Call the branch';
+
+  @override
+  String get errorCarRegistered =>
+      'This car is registered to someone else. Call the center';
+
+  @override
+  String get errorCarAdded => 'You already have this car';
+
+  @override
+  String get errorEngineUsed =>
+      'This engine number is on another car. Check it or call the center';
+
+  @override
+  String get errorCarYear => 'This model was not made in that year';
+
+  @override
+  String get errorCarBusy => 'This car has an open booking';
+
+  @override
+  String get errorCarInService => 'Pick up your car first';
+
+  @override
+  String get errorWait => 'Wait a little before asking for another code';
+
+  @override
+  String get errorContactUsed => 'Another account uses this contact';
+
+  @override
+  String get errorAnswered => 'This was already answered';
+
+  @override
+  String get errorPhoto => 'Send a JPG or PNG photo under 10 MB';
+
+  @override
+  String get serviceDueNow => 'Service is due now';
 }

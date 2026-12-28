@@ -12,7 +12,7 @@ void main() {
 
   Future<Booking> bookFirstFreeSlot() async {
     final branch = (await repository.branches()).first;
-    final slots = await repository.slots(branch, DateTime(2027, 1, 4));
+    final slots = await repository.slots(branch, [], DateTime(2027, 1, 4));
     return repository.book(
       vehicle: (await repository.vehicles()).first,
       services: [(await repository.services()).first],
@@ -30,7 +30,7 @@ void main() {
         branch: booking.branch,
         start: booking.start,
       ),
-      throwsA(isA<SlotUnavailableException>()),
+      throwsA(isA<ApiException>()),
     );
   });
 
@@ -43,7 +43,7 @@ void main() {
 
   test('branches are closed on Friday', () async {
     final branch = (await repository.branches()).first;
-    expect(await repository.slots(branch, DateTime(2027, 1, 8)), isEmpty);
+    expect(await repository.slots(branch, [], DateTime(2027, 1, 8)), isEmpty);
   });
 
   test('work stops until the customer decides on extra work', () async {
@@ -56,10 +56,20 @@ void main() {
     expect(repository.advanceNextBooking(), isNull);
     expect(waiting.total, booking.total);
 
-    final rejected = await repository.decideExtraWork(waiting, approve: false);
-    expect(rejected.total, booking.total);
-    final approved = await repository.decideExtraWork(waiting, approve: true);
-    expect(approved.total, booking.total + waiting.extraWork!.price);
+    Future<Booking> answer({required bool approve}) async {
+      await repository.decide(
+        waiting,
+        waiting.pending.single,
+        approve: approve,
+      );
+      return (await repository.bookings()).firstWhere(
+        (b) => b.id == booking.id,
+      );
+    }
+
+    expect((await answer(approve: false)).total, booking.total);
+    final approved = await answer(approve: true);
+    expect(approved.total, booking.total + waiting.pending.single.total);
     expect(repository.advanceNextBooking()!.status, BookingStatus.ready);
   });
 }

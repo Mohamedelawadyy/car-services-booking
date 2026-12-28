@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app_state.dart';
 import '../brand/brand.dart';
 import '../brand/brand_theme.dart';
 import '../data/models.dart';
@@ -101,6 +102,7 @@ IconData serviceIcon(ServiceKind kind) => switch (kind) {
   ServiceKind.airConditioning => Icons.ac_unit,
   ServiceKind.battery => Icons.battery_charging_full,
   ServiceKind.tires => Icons.tire_repair,
+  ServiceKind.other => Icons.build_outlined,
 };
 
 /// Services in the layout the brand chose.
@@ -276,28 +278,115 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = switch (status) {
-      BookingStatus.awaitingApproval => const Color(0xFFFFE3B8),
-      BookingStatus.ready || BookingStatus.delivered => const Color(0xFFCDEBD6),
-      BookingStatus.cancelled => const Color(0xFFE3E5EA),
-      _ => const Color(0xFFDCE6FA),
+      BookingStatus.awaitingApproval => Tag.warning,
+      BookingStatus.ready || BookingStatus.delivered => Tag.good,
+      BookingStatus.cancelled || BookingStatus.noShow => Tag.quiet,
+      _ => Tag.info,
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(context.brand.radius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(
-          context.bookingStatus(status),
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF15181E),
-          ),
+    return Tag(context.bookingStatus(status), color: background);
+  }
+}
+
+/// A short word on a light color.
+class Tag extends StatelessWidget {
+  const Tag(this.text, {required this.color, super.key});
+
+  static const good = Color(0xFFCDEBD6);
+  static const warning = Color(0xFFFFE3B8);
+  static const info = Color(0xFFDCE6FA);
+  static const quiet = Color(0xFFE3E5EA);
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(context.brand.radius),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF15181E),
         ),
       ),
-    );
+    ),
+  );
+}
+
+/// A page that fetches its own data when it opens.
+class LoadedBuilder<T> extends StatefulWidget {
+  const LoadedBuilder({required this.load, required this.builder, super.key});
+
+  final Future<T> Function() load;
+
+  /// Call `reload` after a change.
+  final Widget Function(BuildContext context, T data, VoidCallback reload)
+  builder;
+
+  @override
+  State<LoadedBuilder<T>> createState() => _LoadedBuilderState<T>();
+}
+
+class _LoadedBuilderState<T> extends State<LoadedBuilder<T>> {
+  late Future<T> _data = widget.load();
+
+  void _reload() => setState(() => _data = widget.load());
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _data,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(context.l10n.loadError),
+              TextButton(onPressed: _reload, child: Text(context.l10n.retry)),
+            ],
+          ),
+        );
+      }
+      if (!snapshot.hasData) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return widget.builder(context, snapshot.data as T, _reload);
+    },
+  );
+}
+
+/// Pulling the list down fetches the customer's data again.
+class PullToReload extends StatelessWidget {
+  const PullToReload({required this.child, super.key});
+
+  /// A list that always scrolls.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: () => attempt(context, AppScope.read(context).reload),
+    child: child,
+  );
+}
+
+/// Runs an action, and shows why the server refused it. True when it worked.
+Future<bool> attempt(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    debugPrint('Action failed: $error');
+    if (context.mounted) showMessage(context, context.error(error));
+    return false;
   }
 }
 
@@ -310,7 +399,7 @@ class PriceLine extends StatelessWidget {
   });
 
   final String label;
-  final int amount;
+  final num amount;
   final bool strong;
 
   @override

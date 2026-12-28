@@ -11,6 +11,7 @@ import 'booking_flow.dart';
 import 'bookings_page.dart';
 import 'branches_page.dart';
 import 'cars_page.dart';
+import 'notices_page.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -22,18 +23,27 @@ class HomePage extends StatelessWidget {
   final VoidCallback onOpenRecords;
 
   @override
-  Widget build(BuildContext context) => switch (context.brand.homeLayout) {
-    HomeLayout.hero => const _HeroHome(),
-    HomeLayout.tiles => _TilesHome(onOpenRecords: onOpenRecords),
-  };
+  Widget build(BuildContext context) => PullToReload(
+    child: switch (context.brand.homeLayout) {
+      HomeLayout.hero => const _HeroHome(),
+      HomeLayout.tiles => _TilesHome(onOpenRecords: onOpenRecords),
+    },
+  );
 }
 
-String _serviceDue(BuildContext context, Vehicle vehicle) {
-  final km = vehicle.kmUntilService;
-  return km >= 0
-      ? context.l10n.serviceDueIn(context.number(km))
-      : context.l10n.serviceOverdue(context.number(-km));
-}
+/// Empty when the center set no reminders for this model.
+String _serviceDue(BuildContext context, Vehicle vehicle) =>
+    switch (vehicle.due.firstOrNull) {
+      null => '',
+      ServiceDue(:final atKm?) when atKm < vehicle.odometerKm =>
+        context.l10n.serviceOverdue(context.number(vehicle.odometerKm - atKm)),
+      ServiceDue(:final atKm?) when atKm == vehicle.odometerKm =>
+        context.l10n.serviceDueNow,
+      ServiceDue(:final atKm?) => context.l10n.serviceDueIn(
+        context.number(atKm - vehicle.odometerKm),
+      ),
+      final due => context.due(due),
+    };
 
 /// A colored header with the customer's car, then services as cards.
 class _HeroHome extends StatelessWidget {
@@ -75,13 +85,16 @@ class _HeroHome extends StatelessWidget {
                       children: [
                         const BrandLogo(),
                         const SizedBox(width: 12),
-                        Text(
-                          context.text(brand.name),
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            context.text(brand.name),
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
+                        const NoticesButton(),
                       ],
                     ),
                     if (vehicle != null) ...[
@@ -99,7 +112,7 @@ class _HeroHome extends StatelessWidget {
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        '${vehicle.model} ${vehicle.year}',
+                        vehicle.title,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 22,
@@ -191,6 +204,7 @@ class _TilesHome extends StatelessWidget {
                   ],
                 ),
               ),
+              const NoticesButton(),
             ],
           ),
           const SizedBox(height: 20),
@@ -292,7 +306,7 @@ class _TilesHome extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            vehicle.model,
+                            vehicle.title,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,

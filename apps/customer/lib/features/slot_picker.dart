@@ -9,12 +9,16 @@ import '../format.dart';
 class SlotPicker extends StatefulWidget {
   const SlotPicker({
     required this.branch,
+    required this.services,
     required this.selected,
     required this.onSelected,
     super.key,
   });
 
   final Branch branch;
+
+  /// A longer job has fewer free times.
+  final List<CarService> services;
   final DateTime? selected;
   final ValueChanged<DateTime> onSelected;
 
@@ -43,7 +47,8 @@ class _SlotPickerState extends State<SlotPicker> {
   }
 
   void _load() =>
-      _slots = AppScope.read(context).repository.slots(widget.branch, _day);
+      _slots = AppScope.read(context).repository
+          .slots(widget.branch, widget.services, _day);
 
   @override
   Widget build(BuildContext context) {
