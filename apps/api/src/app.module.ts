@@ -8,12 +8,23 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CustomerGuard, StaffGuard } from './access/auth.js';
 import { AuditService } from './audit/audit.service.js';
+import { BookingsController, MyBookingsController } from './bookings/bookings.controller.js';
+import { BookingsService } from './bookings/bookings.service.js';
+import { BranchesController } from './catalog/branches.controller.js';
+import { BranchesService } from './catalog/branches.service.js';
+import {
+  CarModelsController,
+  CatalogController,
+  ServicesController,
+} from './catalog/services.controller.js';
+import { ServicesService } from './catalog/services.service.js';
 import { CleanupService } from './common/cleanup.service.js';
 import { ApiError, PrismaErrorFilter } from './common/errors.js';
 import { Secrets } from './common/secrets.js';
 import { ENV, type Env } from './config/env.js';
 import { CustomerAuthController } from './customers/customer-auth.controller.js';
 import { CustomerAuthService } from './customers/customer-auth.service.js';
+import { CustomersController } from './customers/customers.controller.js';
 import { MeController } from './customers/me.controller.js';
 import { HealthController } from './health.controller.js';
 import { ChannelStore } from './otp/channel-store.js';
@@ -23,11 +34,12 @@ import { OtpSettingsController } from './otp/otp-settings.controller.js';
 import { OtpSettingsService } from './otp/otp-settings.service.js';
 import { PrismaService } from './prisma/prisma.service.js';
 import { SessionService } from './sessions/session.service.js';
-import { BranchesController } from './settings/branches.controller.js';
 import { BusinessController, PublicConfigController } from './settings/business.controller.js';
 import { StaffAuthController } from './staff/staff-auth.controller.js';
 import { RolesController, StaffController } from './staff/staff.controller.js';
 import { StaffService } from './staff/staff.service.js';
+import { MyVehiclesController, VehiclesController } from './vehicles/vehicles.controller.js';
+import { VehiclesService } from './vehicles/vehicles.service.js';
 
 /** Says which fields are wrong, never what was in them. */
 const invalidInput = (
@@ -56,7 +68,15 @@ export class AppModule {
         StaffAuthController,
         StaffController,
         RolesController,
+        CatalogController,
         BranchesController,
+        ServicesController,
+        CarModelsController,
+        CustomersController,
+        MyVehiclesController,
+        VehiclesController,
+        MyBookingsController,
+        BookingsController,
         BusinessController,
         OtpSettingsController,
       ],
@@ -82,6 +102,10 @@ export class AppModule {
         OtpSettingsService,
         CustomerAuthService,
         StaffService,
+        BranchesService,
+        ServicesService,
+        VehiclesService,
+        BookingsService,
       ],
     };
   }

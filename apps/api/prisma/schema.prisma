@@ -206,15 +206,27 @@ model VehicleEngine {
 
 // ------------------------------------------------------ Services and prices
 
+/// Picks the icon in the customer app.
+enum ServiceKind {
+  PERIODIC
+  OIL
+  BRAKES
+  AIR_CONDITIONING
+  BATTERY
+  TIRES
+  OTHER
+}
+
 model Service {
-  id              String  @id @default(uuid(7)) @db.Uuid
-  nameAr          String  @map("name_ar")
-  nameEn          String  @map("name_en")
-  descriptionAr   String  @default("") @map("description_ar")
-  descriptionEn   String  @default("") @map("description_en")
-  durationMinutes Int     @map("duration_minutes")
-  warrantyDays    Int     @default(0) @map("warranty_days")
-  visible         Boolean @default(true)
+  id              String      @id @default(uuid(7)) @db.Uuid
+  kind            ServiceKind @default(OTHER)
+  nameAr          String      @map("name_ar")
+  nameEn          String      @map("name_en")
+  descriptionAr   String      @default("") @map("description_ar")
+  descriptionEn   String      @default("") @map("description_en")
+  durationMinutes Int         @map("duration_minutes")
+  warrantyDays    Int         @default(0) @map("warranty_days")
+  visible         Boolean     @default(true)
 
   prices   ServicePrice[]
   rules    MaintenanceRule[]
@@ -224,8 +236,8 @@ model Service {
   @@map("services")
 }
 
-/// The most specific row wins: model and branch, then either one, then the
-/// base price with neither.
+/// The most specific row wins: model and branch, then the model, then the
+/// branch, then the base price with neither.
 model ServicePrice {
   id        String  @id @default(uuid(7)) @db.Uuid
   serviceId String  @map("service_id") @db.Uuid

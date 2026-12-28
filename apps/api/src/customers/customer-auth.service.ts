@@ -88,7 +88,7 @@ export class CustomerAuthService {
     const request = await this.otp.confirm(answer, 'SIGN_IN', (m) => this.store.active(m));
     const proof: Proof = { kind: contactOf(request.method), value: request.target };
 
-    const customer = await this.findVerified(proof);
+    const customer = (await this.findVerified(proof)) ?? (await this.claimUnowned(proof));
     if (customer) {
       const linked = earlier ? await this.confirmListed(customer, earlier) : customer;
       return this.signIn(linked, userAgent);
@@ -160,6 +160,18 @@ export class CustomerAuthService {
     return this.prisma.customer.findFirst({
       where: { [kind]: value, [`${kind}VerifiedAt`]: { not: null }, deletedAt: null },
     });
+  }
+
+  /**
+   * The reception makes accounts for people who call. Nobody has confirmed
+   * anything on those, so the first to prove the contact is the owner.
+   */
+  private async claimUnowned({ kind, value }: Proof): Promise<Customer | null> {
+    const unowned = await this.prisma.customer.findFirst({
+      where: { [kind]: value, phoneVerifiedAt: null, emailVerifiedAt: null, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    return unowned && this.saveVerified(unowned.id, { kind, value });
   }
 
   /** Confirms the earlier contact, but only if the account already lists it. */

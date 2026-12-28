@@ -8,6 +8,7 @@ import { AppModule } from '../../src/app.module.js';
 import { provision } from '../../src/cli/setup.js';
 import { readEnv } from '../../src/config/env.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { SessionService } from '../../src/sessions/session.service.js';
 import { hashPassword } from '../../src/staff/passwords.js';
 import { createDatabase } from './database.js';
 import { startProviders } from './providers.js';
@@ -88,7 +89,36 @@ export async function startApp() {
           permissions: { create: permissions.map((permission) => ({ permission })) },
         },
       }),
-    addBranch: (nameEn: string) => prisma.branch.create({ data: { nameAr: nameEn, nameEn } }),
+    addBranch: (nameEn: string, capacity = 1) =>
+      prisma.branch.create({
+        data: {
+          nameAr: nameEn,
+          nameEn,
+          capacity,
+          // 9:00 to 17:00, every day of the week.
+          hours: {
+            create: Array.from({ length: 7 }, (_, weekday) => ({
+              weekday,
+              opensMinute: 540,
+              closesMinute: 1020,
+            })),
+          },
+        },
+      }),
+    addModel: (name: string) =>
+      prisma.carModel.create({ data: { make: 'Demo', name, yearFrom: 2018 } }),
+    addService: (nameEn: string, durationMinutes: number, price: number) =>
+      prisma.service.create({
+        data: { nameAr: nameEn, nameEn, durationMinutes, prices: { create: { price } } },
+      }),
+    /** A customer who already signed in. */
+    addCustomer: async (phone: string) => {
+      const customer = await prisma.customer.create({
+        data: { name: `Customer ${phone}`, phone, phoneVerifiedAt: new Date() },
+      });
+      const tokens = await app.get(SessionService).start(prisma, 'customer', customer.id);
+      return { ...client(tokens.accessToken), id: customer.id };
+    },
     stop: async () => {
       await app.close();
       await providers.stop();

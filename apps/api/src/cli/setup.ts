@@ -61,6 +61,12 @@ export async function provision(
       });
     }
 
+    if ((await tx.warehouse.count({ where: { kind: 'MAIN' } })) === 0) {
+      await tx.warehouse.create({
+        data: { kind: 'MAIN', nameAr: 'المخزن الرئيسي', nameEn: 'Main warehouse' },
+      });
+    }
+
     const managers = await tx.staffRole.count({ where: { role: { key: GENERAL_MANAGER } } });
     if (managers > 0) return null;
     await tx.staff.create({

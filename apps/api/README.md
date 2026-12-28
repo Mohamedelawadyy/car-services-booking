@@ -4,8 +4,10 @@ The server behind the customer app and the dashboard: NestJS, PostgreSQL and
 Prisma. Every buyer gets their own copy with their own database.
 
 Working now: customer sign-in with a code, staff sign-in, roles and
-permissions, business settings. The tables for bookings, work orders, stock,
-invoices, warranties and complaints exist, but have no routes yet.
+permissions, settings, branches, services and prices, cars, and bookings. The
+tables for work orders, stock, invoices, warranties and complaints exist, but
+have no routes yet. So a booking can be made, moved, cancelled or marked as
+missed, but the visit itself cannot be recorded yet.
 
 ## Run it on your machine
 
@@ -65,10 +67,22 @@ The apps show their own text for each `code`.
 | Route | Who | What |
 |---|---|---|
 | `GET /health`, `GET /config` | anyone | Center name, currency, sign-in method |
+| `GET /catalog/branches`, `/catalog/services?modelId&branchId`, `/catalog/car-models` | anyone | What the app shows |
 | `POST /auth/code`, `/auth/code/verify`, `/auth/register` | customer | Sign in with a code |
 | `POST /auth/refresh`, `/auth/logout` | customer | |
 | `GET PATCH DELETE /me` | customer | Details, delete the account |
 | `POST /me/contacts/code`, `/me/contacts/confirm` | customer | Confirm or change the phone or email |
+| `GET POST /me/vehicles`, `PATCH DELETE /me/vehicles/:id` | customer | Own cars |
+| `GET /me/bookings/slots?branchId&day&serviceIds` | customer | Free times of a day |
+| `GET POST /me/bookings`, `GET /me/bookings/:id`, `POST …/reschedule`, `POST …/cancel` | customer | Own bookings |
+| `GET /bookings?branchId&day`, `GET /bookings/:id` | `bookings.view` | A branch's day |
+| `POST /bookings`, `GET /bookings/slots`, `POST /bookings/:id/reschedule`, `…/cancel`, `…/no-show` | `bookings.manage` | Also for people who call |
+| `GET /customers?search`, `GET /customers/:id`, `GET /vehicles/:id` | `customers.view` | By name, phone, plate or chassis |
+| `POST /customers`, `POST /customers/:id/vehicles`, `POST /vehicles/:id/verify` | `bookings.manage` | |
+| `PATCH /vehicles/:id`, `POST …/engine`, `POST …/transfer` | `vehicles.change_identity` | Fix numbers, record a new engine, change the owner |
+| `GET POST /services`, `PATCH /services/:id`, `PUT /services/:id/prices` | `catalog.manage` | Changes need it in every branch |
+| `GET POST /car-models`, `PATCH /car-models/:id` | `catalog.manage` | |
+| `GET POST /branches`, `PATCH /branches/:id`, `PUT …/hours`, `GET …/closures`, `PUT DELETE …/closures/:day` | `settings.manage` | |
 | `POST /staff/auth/login`, `/refresh`, `/logout`, `/password` | staff | |
 | `GET /staff/auth/me`, `GET /branches/mine` | staff | Own details, permissions and branches |
 | `GET POST /staff`, `PATCH /staff/:id`, `PUT /staff/:id/roles`, `POST /staff/:id/reset-password` | `staff.manage` | |
@@ -88,6 +102,21 @@ The apps show their own text for each `code`.
 - **Confirmation method.** New connection details are used only after a test
   code proves that they work. A phone or email that was only typed, and never
   confirmed, cannot sign anyone in.
+- **Free times.** Starts are every 30 minutes. A place must be free for the
+  whole job, and a job longer than the working day takes the whole of it. The
+  check runs while the branch's row is locked, so two people never get the last
+  place. Anything that changes a branch's calendar must call `lockBranch` first,
+  and `lockVehicle` after it when a car is involved.
+- **Limits for customers.** At least an hour ahead, at most 60 days, and five
+  open bookings. They are constants in `src/bookings/bookings.service.ts`.
+- **Prices.** Model and branch, then the model, then the branch, then the base
+  price. A booking keeps the price it was made with.
+- **Cars.** Owners may fix the chassis and engine numbers until the reception
+  has checked them against the car. After that it takes
+  `vehicles.change_identity`. Nobody sees who owned a car before them.
+- **Accounts made by the reception** belong to the first person who signs in
+  with that phone or email.
+- **Time zone.** Opening hours are in Cairo time (`src/common/time.ts`).
 - **Permanent records.** The database refuses to change or delete invoices,
   stock movements and the audit log.
 - **Constraints that Prisma cannot express** are in

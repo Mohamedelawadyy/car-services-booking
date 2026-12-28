@@ -127,16 +127,17 @@ async function seed(db: PrismaClient): Promise<void> {
 
   // The same services and prices as the customer app's own demo.
   const services = [
-    ['صيانة دورية', 'Periodic service', 120, 2500, 2900, 10_000, 6],
-    ['تغيير زيت', 'Oil change', 45, 1200, 1450, 5_000, 6],
-    ['فحص الفرامل', 'Brake check', 60, 350, 350, 20_000, 12],
-    ['صيانة التكييف', 'A/C service', 90, 900, 1100, null, 12],
-    ['فحص البطارية', 'Battery check', 30, 150, 150, null, 12],
-    ['ترصيص وزوايا', 'Balancing and alignment', 60, 450, 550, 15_000, 12],
+    ['PERIODIC', 'صيانة دورية', 'Periodic service', 120, 2500, 2900, 10_000, 6],
+    ['OIL', 'تغيير زيت', 'Oil change', 45, 1200, 1450, 5_000, 6],
+    ['BRAKES', 'فحص الفرامل', 'Brake check', 60, 350, 350, 20_000, 12],
+    ['AIR_CONDITIONING', 'صيانة التكييف', 'A/C service', 90, 900, 1100, null, 12],
+    ['BATTERY', 'فحص البطارية', 'Battery check', 30, 150, 150, null, 12],
+    ['TIRES', 'ترصيص وزوايا', 'Balancing and alignment', 60, 450, 550, 15_000, 12],
   ] as const;
-  for (const [nameAr, nameEn, durationMinutes, price, suvPrice, everyKm, everyMonths] of services) {
+  for (const [kind, nameAr, nameEn, durationMinutes, price, suvPrice, everyKm, everyMonths] of services) {
     await db.service.create({
       data: {
+        kind,
         nameAr,
         nameEn,
         durationMinutes,
@@ -147,9 +148,7 @@ async function seed(db: PrismaClient): Promise<void> {
     });
   }
 
-  const main = await db.warehouse.create({
-    data: { nameAr: 'المخزن الرئيسي', nameEn: 'Main warehouse', kind: 'MAIN' },
-  });
+  const main = await db.warehouse.findFirstOrThrow({ where: { kind: 'MAIN' } });
   const branchStores = [];
   for (const { id, nameAr, nameEn } of [nasrCity, october, alexandria]) {
     branchStores.push(
