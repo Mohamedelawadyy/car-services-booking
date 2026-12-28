@@ -24,6 +24,10 @@ class AppState extends ChangeNotifier {
   int _session = 0;
   int get session => _session;
 
+  /// Numbers the times the bookings were asked for, and the one on show.
+  int _asked = 0;
+  int _shown = 0;
+
   LoadStatus _status = LoadStatus.loading;
   LoadStatus get status => _status;
 
@@ -101,6 +105,8 @@ class AppState extends ChangeNotifier {
 
   /// Fetches everything again behind the screen that is showing.
   Future<void> reload() async {
+    final asked = ++_asked;
+    final session = _session;
     final (c, v, s, br, bk, n) = await (
       repository.customer(),
       repository.vehicles(),
@@ -109,20 +115,40 @@ class AppState extends ChangeNotifier {
       repository.bookings(),
       repository.notices(),
     ).wait;
+    if (session != _session) return;
     customer = c;
     vehicles = v;
     services = s;
     branches = br;
-    bookings = bk;
-    notices = n;
+    _show(asked, bk, n);
     notifyListeners();
   }
 
   Future<void> reloadBookings() async {
+    final asked = ++_asked;
+    final session = _session;
     final (bk, n) = await (repository.bookings(), repository.notices()).wait;
-    bookings = bk;
-    notices = n;
+    if (session != _session) return;
+    _show(asked, bk, n);
     notifyListeners();
+  }
+
+  /// A slow answer must not cover a newer one.
+  void _show(int asked, List<Booking> bookings, List<Notice> notices) {
+    if (asked < _shown) return;
+    _shown = asked;
+    this.bookings = bookings;
+    this.notices = notices;
+  }
+
+  /// Brings the news without being asked. The next try covers a failed one.
+  Future<void> catchUp({bool everything = false}) async {
+    if (!_signedIn || _status != LoadStatus.ready) return;
+    try {
+      await (everything ? reload() : reloadBookings());
+    } catch (error) {
+      debugPrint('Catching up failed: $error');
+    }
   }
 
   Future<Vehicle> addVehicle(NewVehicle input) async {
@@ -180,7 +206,8 @@ class AppState extends ChangeNotifier {
   Future<void> markNoticesRead() async {
     if (unreadNotices == 0) return;
     await repository.markNoticesRead();
-    notices = await repository.notices();
+    final read = await repository.notices();
+    _show(++_asked, bookings, read);
     notifyListeners();
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -14,7 +16,40 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const _every = Duration(seconds: 20);
+
   var _index = 0;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _timer;
+
+  /// This page stays under all the others, so what is open keeps itself fresh.
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onShow: () {
+        _watch();
+        unawaited(AppScope.read(context).catchUp(everything: true));
+      },
+      onHide: () => _timer?.cancel(),
+    );
+    _watch();
+  }
+
+  void _watch() {
+    _timer?.cancel();
+    _timer = Timer.periodic(
+      _every,
+      (_) => unawaited(AppScope.read(context).catchUp()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
