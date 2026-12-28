@@ -1,0 +1,78 @@
+# The whole system on one computer, with made-up data, for trying it out:
+#
+#   docker compose up --build
+#
+# Not for a real center: the passwords and keys here are public. The README
+# says how a buyer's own server is set up.
+name: car-services-demo
+
+x-api-env: &api-env
+  NODE_ENV: development
+  DATABASE_URL: postgresql://postgres:postgres@db:5432/car_service
+  JWT_SECRET: demo-only-demo-only-demo-only-demo-only-demo-only
+  # 32 zero bytes
+  ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  CORS_ORIGINS: http://localhost:3001
+  # The dashboard or the web server of the app
+  TRUSTED_PROXIES: 1
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: car_service
+    volumes: ['db:/var/lib/postgresql/data']
+    healthcheck:
+      test: pg_isready -U postgres -h 127.0.0.1
+      interval: 2s
+      retries: 30
+
+  # Catches every email, so the confirmation codes are read here.
+  mail:
+    image: axllent/mailpit
+    ports: ['${BIND:-127.0.0.1}:8025:8025']
+
+  # Creates the tables and the demo data the first time, then stops.
+  seed:
+    build: { context: apps/api, target: migrate }
+    environment: *api-env
+    volumes: ['./apps/customer/brands/${BRAND:-nova}:/brand:ro']
+    command: >
+      sh -c "npm run db:migrate &&
+      npm run seed:demo -- --if-empty --mail-host mail --brand /brand/brand.json"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: { context: apps/api, target: server }
+    environment: *api-env
+    volumes: ['files:/files']
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    restart: on-failure
+
+  dashboard:
+    build: apps/dashboard
+    environment:
+      API_URL: http://api:3000/v1
+    volumes:
+      - ./apps/customer/brands/${BRAND:-nova}:/brand:ro
+      - ./apps/customer/fonts:/fonts:ro
+    ports: ['${BIND:-127.0.0.1}:3001:3001']
+    depends_on: [api]
+
+  # The customer app as a web page. On phones it is a real app.
+  customer:
+    build:
+      context: apps/customer
+      dockerfile: Dockerfile.web
+      args: { BRAND: '${BRAND:-nova}' }
+    environment:
+      API_URL: http://api:3000
+    ports: ['${BIND:-127.0.0.1}:8080:80']
+    depends_on: [api]
+
+volumes:
+  db:
+  files:

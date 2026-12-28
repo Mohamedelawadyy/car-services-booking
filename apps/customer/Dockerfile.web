@@ -1,0 +1,15 @@
+# The customer app of one buyer as a web page, for trying it in a browser.
+FROM ubuntu:24.04 AS build
+ARG FLUTTER=3.50.4
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git unzip \
+  && git clone -q --depth 1 --branch $FLUTTER https://github.com/flutter/flutter.git /flutter
+ENV PATH=/flutter/bin:$PATH
+RUN flutter config --no-analytics --enable-web && flutter precache --web
+WORKDIR /app
+COPY . .
+ARG BRAND=nova
+RUN bash tool/build_web.sh "$BRAND"
+
+FROM nginx:alpine
+COPY web-server.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /app/build/web /usr/share/nginx/html

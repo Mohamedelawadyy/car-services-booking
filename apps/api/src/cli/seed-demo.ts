@@ -21,12 +21,15 @@ const { values } = parseArgs({
   options: {
     brand: { type: 'string', default: '../customer/brands/nova/brand.json' },
     'mail-host': { type: 'string', default: 'localhost' },
+    /** For a start that is repeated: a database with data is left as it is. */
+    'if-empty': { type: 'boolean', default: false },
   },
 });
 
 const prisma = createPrisma(env.DATABASE_URL);
 try {
   if ((await prisma.branch.count()) > 0) {
+    if (values['if-empty']) process.exit(0);
     console.error('This database already has branches. Demo data goes into an empty one.');
     process.exitCode = 1;
   } else {

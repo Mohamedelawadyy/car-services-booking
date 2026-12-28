@@ -1,0 +1,4 @@
+* text=auto
+# These run inside Linux containers, also when the code is on Windows.
+*.sh text eol=lf
+*.template text eol=lf
