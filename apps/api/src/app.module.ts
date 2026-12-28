@@ -1,0 +1,88 @@
+import {
+  HttpStatus,
+  Module,
+  StandardSchemaValidationPipe,
+  type DynamicModule,
+} from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { CustomerGuard, StaffGuard } from './access/auth.js';
+import { AuditService } from './audit/audit.service.js';
+import { CleanupService } from './common/cleanup.service.js';
+import { ApiError, PrismaErrorFilter } from './common/errors.js';
+import { Secrets } from './common/secrets.js';
+import { ENV, type Env } from './config/env.js';
+import { CustomerAuthController } from './customers/customer-auth.controller.js';
+import { CustomerAuthService } from './customers/customer-auth.service.js';
+import { MeController } from './customers/me.controller.js';
+import { HealthController } from './health.controller.js';
+import { ChannelStore } from './otp/channel-store.js';
+import { ChannelSender, FirebaseVerifier } from './otp/channels.js';
+import { OtpService } from './otp/otp.service.js';
+import { OtpSettingsController } from './otp/otp-settings.controller.js';
+import { OtpSettingsService } from './otp/otp-settings.service.js';
+import { PrismaService } from './prisma/prisma.service.js';
+import { SessionService } from './sessions/session.service.js';
+import { BranchesController } from './settings/branches.controller.js';
+import { BusinessController, PublicConfigController } from './settings/business.controller.js';
+import { StaffAuthController } from './staff/staff-auth.controller.js';
+import { RolesController, StaffController } from './staff/staff.controller.js';
+import { StaffService } from './staff/staff.service.js';
+
+/** Says which fields are wrong, never what was in them. */
+const invalidInput = (
+  issues: readonly { message: string; path?: readonly (PropertyKey | { key: PropertyKey })[] }[],
+) =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'invalid_input', 'Check the marked fields', {
+    fields: issues.map((issue) => ({
+      path: (issue.path ?? [])
+        .map((part) => String(typeof part === 'object' ? part.key : part))
+        .join('.'),
+      problem: issue.message,
+    })),
+  });
+
+@Module({})
+export class AppModule {
+  static with(env: Env): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
+      controllers: [
+        HealthController,
+        PublicConfigController,
+        CustomerAuthController,
+        MeController,
+        StaffAuthController,
+        StaffController,
+        RolesController,
+        BranchesController,
+        BusinessController,
+        OtpSettingsController,
+      ],
+      providers: [
+        { provide: ENV, useValue: env },
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_FILTER, useClass: PrismaErrorFilter },
+        {
+          provide: APP_PIPE,
+          useValue: new StandardSchemaValidationPipe({ exceptionFactory: invalidInput }),
+        },
+        PrismaService,
+        Secrets,
+        AuditService,
+        CleanupService,
+        SessionService,
+        StaffGuard,
+        CustomerGuard,
+        ChannelStore,
+        ChannelSender,
+        FirebaseVerifier,
+        OtpService,
+        OtpSettingsService,
+        CustomerAuthService,
+        StaffService,
+      ],
+    };
+  }
+}

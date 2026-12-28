@@ -1,0 +1,903 @@
+// One database per buyer. Every table here belongs to a single service center.
+// Rules that Prisma cannot express (partial unique indexes, checks) are in
+// prisma/migrations/*_constraints.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- Business
+
+/// A single row (id = 1).
+model BusinessSettings {
+  id             Int      @id @default(1)
+  brandId        String   @map("brand_id")
+  nameAr         String   @map("name_ar")
+  nameEn         String   @map("name_en")
+  currency       String   @default("EGP")
+  /// The VAT line shows on invoices only when the buyer is registered.
+  vatRegistered  Boolean  @default(false) @map("vat_registered")
+  vatRate        Decimal  @default(14) @map("vat_rate") @db.Decimal(5, 2)
+  taxNumber      String?  @map("tax_number")
+  taxLinkEnabled Boolean  @default(false) @map("tax_link_enabled")
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("business_settings")
+}
+
+model Branch {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  addressAr String   @default("") @map("address_ar")
+  addressEn String   @default("") @map("address_en")
+  phone     String?
+  latitude  Decimal? @db.Decimal(9, 6)
+  longitude Decimal? @db.Decimal(9, 6)
+  /// How many cars the branch works on at the same time.
+  capacity  Int      @default(1)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  hours      BranchHours[]
+  closures   BranchClosure[]
+  staffRoles StaffRole[]
+  prices     ServicePrice[]
+  bookings   Booking[]
+  warehouses Warehouse[]
+  tickets    Ticket[]
+  auditLogs  AuditLog[]
+
+  @@map("branches")
+}
+
+/// A weekday without a row is a day off.
+model BranchHours {
+  branchId     String @map("branch_id") @db.Uuid
+  /// 0 = Sunday ... 6 = Saturday
+  weekday      Int
+  opensMinute  Int    @map("opens_minute")
+  closesMinute Int    @map("closes_minute")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, weekday])
+  @@map("branch_hours")
+}
+
+model BranchClosure {
+  branchId String   @map("branch_id") @db.Uuid
+  date     DateTime @db.Date
+  reason   String   @default("")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, date])
+  @@map("branch_closures")
+}
+
+// ------------------------------------------------------- Customers and cars
+
+/// A phone or email is unique only once it is confirmed, so typing someone
+/// else's address by mistake never locks its real owner out.
+model Customer {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String?
+  phone           String?
+  phoneVerifiedAt DateTime? @map("phone_verified_at") @db.Timestamptz(3)
+  email           String?
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  language        Language  @default(AR)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions      Session[]
+  ownerships    VehicleOwner[]
+  bookings      Booking[]
+  invoices      Invoice[]
+  tickets       Ticket[]
+  ratings       Rating[]
+  notifications Notification[]
+  otpRequests   OtpRequest[]
+
+  @@index([phone])
+  @@index([email])
+  @@map("customers")
+}
+
+enum Language {
+  AR
+  EN
+}
+
+model CarModel {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  make     String
+  name     String
+  yearFrom Int     @map("year_from")
+  yearTo   Int?    @map("year_to")
+  active   Boolean @default(true)
+
+  vehicles Vehicle[]
+  prices   ServicePrice[]
+  rules    MaintenanceRule[]
+  parts    PartFitment[]
+
+  @@unique([make, name, yearFrom])
+  @@map("car_models")
+}
+
+/// Identified by its chassis number. Plate, owner and engine may all change.
+model Vehicle {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  chassisNumber      String    @unique @map("chassis_number")
+  plate              String
+  modelId            String    @map("model_id") @db.Uuid
+  year               Int
+  odometer           Int       @default(0)
+  /// Set when the reception matched the numbers against the car itself.
+  identityVerifiedAt DateTime? @map("identity_verified_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  model      CarModel        @relation(fields: [modelId], references: [id])
+  owners     VehicleOwner[]
+  engines    VehicleEngine[]
+  bookings   Booking[]
+  warranties Warranty[]
+
+  @@index([plate])
+  @@map("vehicles")
+}
+
+/// The current owner is the row without an end date.
+model VehicleOwner {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  vehicleId  String    @map("vehicle_id") @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  from       DateTime  @default(now()) @db.Timestamptz(3)
+  to         DateTime? @db.Timestamptz(3)
+
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId])
+  @@map("vehicle_owners")
+}
+
+model Engine {
+  id     String @id @default(uuid(7)) @db.Uuid
+  number String @unique
+
+  fittings   VehicleEngine[]
+  workOrders WorkOrder[]
+
+  @@map("engines")
+}
+
+/// One row per engine the car has carried. The current one has no removal date.
+model VehicleEngine {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  vehicleId       String    @map("vehicle_id") @db.Uuid
+  engineId        String    @map("engine_id") @db.Uuid
+  fittedAt        DateTime  @map("fitted_at") @db.Timestamptz(3)
+  fittedOdometer  Int       @map("fitted_odometer")
+  removedAt       DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedOdometer Int?      @map("removed_odometer")
+  /// The job that fitted it. Empty for the original engine.
+  workOrderId     String?   @map("work_order_id") @db.Uuid
+  fittedElsewhere Boolean   @default(false) @map("fitted_elsewhere")
+
+  vehicle   Vehicle    @relation(fields: [vehicleId], references: [id])
+  engine    Engine     @relation(fields: [engineId], references: [id])
+  workOrder WorkOrder? @relation("EngineFitting", fields: [workOrderId], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId])
+  @@index([engineId])
+  @@map("vehicle_engines")
+}
+
+// ------------------------------------------------------ Services and prices
+
+model Service {
+  id              String  @id @default(uuid(7)) @db.Uuid
+  nameAr          String  @map("name_ar")
+  nameEn          String  @map("name_en")
+  descriptionAr   String  @default("") @map("description_ar")
+  descriptionEn   String  @default("") @map("description_en")
+  durationMinutes Int     @map("duration_minutes")
+  warrantyDays    Int     @default(0) @map("warranty_days")
+  visible         Boolean @default(true)
+
+  prices   ServicePrice[]
+  rules    MaintenanceRule[]
+  bookings BookingService[]
+  items    WorkOrderItem[]
+
+  @@map("services")
+}
+
+/// The most specific row wins: model and branch, then either one, then the
+/// base price with neither.
+model ServicePrice {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  serviceId String  @map("service_id") @db.Uuid
+  modelId   String? @map("model_id") @db.Uuid
+  branchId  String? @map("branch_id") @db.Uuid
+  price     Decimal @db.Decimal(12, 2)
+
+  service Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  model   CarModel? @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  branch  Branch?   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, modelId, branchId], map: "service_prices_scope_key")
+  @@map("service_prices")
+}
+
+/// Due after the distance or the months, whichever comes first.
+model MaintenanceRule {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  serviceId   String  @map("service_id") @db.Uuid
+  modelId     String? @map("model_id") @db.Uuid
+  everyKm     Int?    @map("every_km")
+  everyMonths Int?    @map("every_months")
+
+  service Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  model   CarModel? @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, modelId], map: "maintenance_rules_scope_key")
+  @@map("maintenance_rules")
+}
+
+// ------------------------------------------------------- Staff and permissions
+
+model Staff {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  name               String
+  email              String    @unique
+  phone              String?
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  active             Boolean   @default(true)
+  failedLogins       Int       @default(0) @map("failed_logins")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roles          StaffRole[]
+  sessions       Session[]
+  workOrders     WorkOrder[]
+  stockMovements StockMovement[]
+  invoices       Invoice[]
+  payments       Payment[]
+  creditNotes    CreditNote[]
+  tickets        Ticket[]
+  ticketMessages TicketMessage[]
+  auditLogs      AuditLog[]
+
+  @@map("staff")
+}
+
+model Role {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Set on the roles that ship with the system, so code can find them.
+  key       String?  @unique
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  /// Locked roles cannot be edited or deleted (the general manager).
+  locked    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  permissions RolePermission[]
+  staff       StaffRole[]
+
+  @@map("roles")
+}
+
+/// The list of permissions lives in src/access/permissions.ts.
+model RolePermission {
+  roleId     String @map("role_id") @db.Uuid
+  permission String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
+  @@map("role_permissions")
+}
+
+/// Without a branch, the role covers every branch.
+model StaffRole {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  staffId  String  @map("staff_id") @db.Uuid
+  roleId   String  @map("role_id") @db.Uuid
+  branchId String? @map("branch_id") @db.Uuid
+
+  staff  Staff   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  role   Role    @relation(fields: [roleId], references: [id])
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([staffId, roleId, branchId], map: "staff_roles_assignment_key")
+  @@index([roleId])
+  @@map("staff_roles")
+}
+
+// ----------------------------------------------------- Sign-in and codes
+
+/// Belongs to a customer or to a staff member, never both.
+model Session {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  customerId   String?   @map("customer_id") @db.Uuid
+  staffId      String?   @map("staff_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  previousHash String?   @unique @map("previous_hash")
+  rotatedAt    DateTime? @map("rotated_at") @db.Timestamptz(3)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  userAgent    String?   @map("user_agent")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  staff    Staff?    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+  @@index([staffId])
+  @@map("sessions")
+}
+
+enum OtpMethod {
+  WHATSAPP
+  FIREBASE_SMS
+  EMAIL
+}
+
+/// A single row (id = 1).
+model OtpSettings {
+  id        Int        @id @default(1)
+  primary   OtpMethod?
+  fallback  OtpMethod?
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("otp_settings")
+}
+
+/// New connection details wait in `pending` until a test code proves them, so
+/// a wrong setting never locks customers out. Both columns are encrypted.
+model OtpChannel {
+  method     OtpMethod @id
+  config     String?
+  pending    String?
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("otp_channels")
+}
+
+enum OtpPurpose {
+  SIGN_IN
+  VERIFY_CONTACT
+  CHANNEL_TEST
+}
+
+model OtpRequest {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  method     OtpMethod
+  purpose    OtpPurpose
+  /// The phone (+20...) or email that the code proves.
+  target     String
+  /// Empty for Firebase, which checks its own codes.
+  codeHash   String?    @map("code_hash")
+  attempts   Int        @default(0)
+  customerId String?    @map("customer_id") @db.Uuid
+  ip         String?
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([target, createdAt])
+  @@index([ip, createdAt])
+  @@map("otp_requests")
+}
+
+// ------------------------------------------------- Bookings and work orders
+
+enum BookingStatus {
+  CONFIRMED
+  ARRIVED
+  IN_SERVICE
+  AWAITING_APPROVAL
+  READY
+  DELIVERED
+  CANCELLED
+  NO_SHOW
+}
+
+model Booking {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  number        Int           @unique @default(autoincrement())
+  customerId    String        @map("customer_id") @db.Uuid
+  vehicleId     String        @map("vehicle_id") @db.Uuid
+  branchId      String        @map("branch_id") @db.Uuid
+  startsAt      DateTime      @map("starts_at") @db.Timestamptz(3)
+  endsAt        DateTime      @map("ends_at") @db.Timestamptz(3)
+  status        BookingStatus @default(CONFIRMED)
+  /// Copied when booking, so later price changes do not touch it.
+  expectedTotal Decimal       @map("expected_total") @db.Decimal(12, 2)
+  madeByStaff   Boolean       @default(false) @map("made_by_staff")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer  Customer         @relation(fields: [customerId], references: [id])
+  vehicle   Vehicle          @relation(fields: [vehicleId], references: [id])
+  branch    Branch           @relation(fields: [branchId], references: [id])
+  services  BookingService[]
+  workOrder WorkOrder?
+
+  @@index([branchId, startsAt])
+  @@index([customerId, startsAt])
+  @@index([vehicleId])
+  @@map("bookings")
+}
+
+model BookingService {
+  bookingId       String  @map("booking_id") @db.Uuid
+  serviceId       String  @map("service_id") @db.Uuid
+  price           Decimal @db.Decimal(12, 2)
+  durationMinutes Int     @map("duration_minutes")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id])
+
+  @@id([bookingId, serviceId])
+  @@map("booking_services")
+}
+
+model WorkOrder {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  bookingId    String    @unique @map("booking_id") @db.Uuid
+  technicianId String?   @map("technician_id") @db.Uuid
+  /// The engine in the car on arrival, which is what splits its history.
+  engineId     String?   @map("engine_id") @db.Uuid
+  odometer     Int?
+  notes        String    @default("")
+  arrivedAt    DateTime? @map("arrived_at") @db.Timestamptz(3)
+  deliveredAt  DateTime? @map("delivered_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking        Booking               @relation(fields: [bookingId], references: [id])
+  technician     Staff?                @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  engine         Engine?               @relation(fields: [engineId], references: [id], onDelete: Restrict)
+  items          WorkOrderItem[]
+  attachments    WorkOrderAttachment[]
+  enginesFitted  VehicleEngine[]       @relation("EngineFitting")
+  stockMovements StockMovement[]
+  invoice        Invoice?
+  rating         Rating?
+  tickets        Ticket[]
+
+  @@index([technicianId])
+  @@map("work_orders")
+}
+
+enum ItemKind {
+  SERVICE
+  PART
+  LABOUR
+}
+
+enum ApprovalStatus {
+  /// Part of the booking, so already agreed.
+  INCLUDED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model WorkOrderItem {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  workOrderId  String         @map("work_order_id") @db.Uuid
+  kind         ItemKind
+  serviceId    String?        @map("service_id") @db.Uuid
+  partId       String?        @map("part_id") @db.Uuid
+  /// The warehouse that the part is reserved in and issued from.
+  warehouseId  String?        @map("warehouse_id") @db.Uuid
+  description  String
+  reason       String         @default("")
+  quantity     Int            @default(1)
+  unitPrice    Decimal        @map("unit_price") @db.Decimal(12, 2)
+  warrantyDays Int            @default(0) @map("warranty_days")
+  approval     ApprovalStatus @default(PENDING)
+  decidedAt    DateTime?      @map("decided_at") @db.Timestamptz(3)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workOrder   WorkOrder    @relation(fields: [workOrderId], references: [id])
+  service     Service?     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  part        Part?        @relation(fields: [partId], references: [id], onDelete: Restrict)
+  warehouse   Warehouse?   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  invoiceItem InvoiceItem?
+  warranty    Warranty?
+
+  @@index([workOrderId])
+  @@map("work_order_items")
+}
+
+model WorkOrderAttachment {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workOrderId String   @map("work_order_id") @db.Uuid
+  fileKey     String   @map("file_key")
+  caption     String   @default("")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id])
+
+  @@index([workOrderId])
+  @@map("work_order_attachments")
+}
+
+/// Follows the car, so it stays valid when the car is sold.
+model Warranty {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  workOrderItemId String   @unique @map("work_order_item_id") @db.Uuid
+  vehicleId       String   @map("vehicle_id") @db.Uuid
+  startsOn        DateTime @map("starts_on") @db.Date
+  endsOn          DateTime @map("ends_on") @db.Date
+
+  item    WorkOrderItem @relation(fields: [workOrderItemId], references: [id])
+  vehicle Vehicle       @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId, endsOn])
+  @@map("warranties")
+}
+
+// ------------------------------------------------------------- Warehouses
+
+enum WarehouseKind {
+  MAIN
+  BRANCH
+}
+
+model Warehouse {
+  id       String        @id @default(uuid(7)) @db.Uuid
+  nameAr   String        @map("name_ar")
+  nameEn   String        @map("name_en")
+  kind     WarehouseKind
+  branchId String?       @map("branch_id") @db.Uuid
+  active   Boolean       @default(true)
+
+  branch    Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  stock     PartStock[]
+  movements StockMovement[]
+  purchases Purchase[]
+  items     WorkOrderItem[]
+
+  @@map("warehouses")
+}
+
+model Part {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  sku          String   @unique
+  barcode      String?  @unique
+  nameAr       String   @map("name_ar")
+  nameEn       String   @map("name_en")
+  salePrice    Decimal  @map("sale_price") @db.Decimal(12, 2)
+  warrantyDays Int      @default(0) @map("warranty_days")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  fitments      PartFitment[]
+  stock         PartStock[]
+  movements     StockMovement[]
+  purchaseItems PurchaseItem[]
+  items         WorkOrderItem[]
+
+  @@map("parts")
+}
+
+/// The car models a part fits.
+model PartFitment {
+  partId  String @map("part_id") @db.Uuid
+  modelId String @map("model_id") @db.Uuid
+
+  part  Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
+  model CarModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@id([partId, modelId])
+  @@map("part_fitments")
+}
+
+/// Changes only together with a row in stock_movements.
+model PartStock {
+  partId      String  @map("part_id") @db.Uuid
+  warehouseId String  @map("warehouse_id") @db.Uuid
+  onHand      Int     @default(0) @map("on_hand")
+  reserved    Int     @default(0)
+  alertAt     Int     @default(0) @map("alert_at")
+  averageCost Decimal @default(0) @map("average_cost") @db.Decimal(12, 2)
+
+  part      Part      @relation(fields: [partId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@id([partId, warehouseId])
+  @@map("part_stock")
+}
+
+enum StockMovementKind {
+  PURCHASE
+  TRANSFER_OUT
+  TRANSFER_IN
+  RESERVE
+  RELEASE
+  ISSUE
+  RETURN
+  ADJUSTMENT
+}
+
+model StockMovement {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  partId        String            @map("part_id") @db.Uuid
+  warehouseId   String            @map("warehouse_id") @db.Uuid
+  kind          StockMovementKind
+  /// Change to the quantity on hand.
+  onHandDelta   Int               @default(0) @map("on_hand_delta")
+  reservedDelta Int               @default(0) @map("reserved_delta")
+  onHandAfter   Int               @map("on_hand_after")
+  unitCost      Decimal           @map("unit_cost") @db.Decimal(12, 2)
+  /// Joins the two halves of a transfer.
+  transferId    String?           @map("transfer_id") @db.Uuid
+  purchaseId    String?           @map("purchase_id") @db.Uuid
+  workOrderId   String?           @map("work_order_id") @db.Uuid
+  /// Empty when the system did it, such as a reservation on approval.
+  staffId       String?           @map("staff_id") @db.Uuid
+  reason        String            @default("")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  part      Part       @relation(fields: [partId], references: [id])
+  warehouse Warehouse  @relation(fields: [warehouseId], references: [id])
+  purchase  Purchase?  @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  workOrder WorkOrder? @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  staff     Staff?     @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([partId, warehouseId, createdAt])
+  @@index([workOrderId])
+  @@map("stock_movements")
+}
+
+model Supplier {
+  id     String  @id @default(uuid(7)) @db.Uuid
+  name   String
+  phone  String?
+  notes  String  @default("")
+  active Boolean @default(true)
+
+  purchases Purchase[]
+
+  @@map("suppliers")
+}
+
+model Purchase {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  supplierId     String   @map("supplier_id") @db.Uuid
+  warehouseId    String   @map("warehouse_id") @db.Uuid
+  supplierNumber String   @default("") @map("supplier_number")
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  supplier  Supplier        @relation(fields: [supplierId], references: [id])
+  warehouse Warehouse       @relation(fields: [warehouseId], references: [id])
+  items     PurchaseItem[]
+  movements StockMovement[]
+
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  purchaseId String   @map("purchase_id") @db.Uuid
+  partId     String   @map("part_id") @db.Uuid
+  quantity   Int
+  /// Empty until someone who may see costs fills it in.
+  unitCost   Decimal? @map("unit_cost") @db.Decimal(12, 2)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  part     Part     @relation(fields: [partId], references: [id])
+
+  @@id([purchaseId, partId])
+  @@map("purchase_items")
+}
+
+// --------------------------------------------------------------- Invoices
+
+/// Never edited or deleted once issued. Corrections are credit notes.
+model Invoice {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  number        String   @unique
+  workOrderId   String   @unique @map("work_order_id") @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  issuedById    String   @map("issued_by_id") @db.Uuid
+  subtotal      Decimal  @db.Decimal(12, 2)
+  discount      Decimal  @default(0) @db.Decimal(12, 2)
+  vatRate       Decimal? @map("vat_rate") @db.Decimal(5, 2)
+  vatAmount     Decimal  @default(0) @map("vat_amount") @db.Decimal(12, 2)
+  total         Decimal  @db.Decimal(12, 2)
+  taxDocumentId String?  @map("tax_document_id")
+  issuedAt      DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  workOrder   WorkOrder     @relation(fields: [workOrderId], references: [id])
+  customer    Customer      @relation(fields: [customerId], references: [id])
+  issuedBy    Staff         @relation(fields: [issuedById], references: [id])
+  items       InvoiceItem[]
+  payments    Payment[]
+  creditNotes CreditNote[]
+
+  @@index([customerId, issuedAt])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  invoiceId       String   @map("invoice_id") @db.Uuid
+  workOrderItemId String   @unique @map("work_order_item_id") @db.Uuid
+  kind            ItemKind
+  description     String
+  quantity        Int
+  unitPrice       Decimal  @map("unit_price") @db.Decimal(12, 2)
+  total           Decimal  @db.Decimal(12, 2)
+
+  invoice       Invoice       @relation(fields: [invoiceId], references: [id])
+  workOrderItem WorkOrderItem @relation(fields: [workOrderItemId], references: [id])
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  WALLET
+  BANK_TRANSFER
+}
+
+model Payment {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  invoiceId    String        @map("invoice_id") @db.Uuid
+  method       PaymentMethod
+  amount       Decimal       @db.Decimal(12, 2)
+  receivedById String        @map("received_by_id") @db.Uuid
+  receivedAt   DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id])
+  receivedBy Staff   @relation(fields: [receivedById], references: [id])
+
+  @@index([invoiceId])
+  @@map("payments")
+}
+
+model CreditNote {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  number     String   @unique
+  invoiceId  String   @map("invoice_id") @db.Uuid
+  amount     Decimal  @db.Decimal(12, 2)
+  reason     String
+  issuedById String   @map("issued_by_id") @db.Uuid
+  issuedAt   DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  invoice  Invoice @relation(fields: [invoiceId], references: [id])
+  issuedBy Staff   @relation(fields: [issuedById], references: [id])
+
+  @@index([invoiceId])
+  @@map("credit_notes")
+}
+
+// ------------------------------------------------- Complaints and ratings
+
+enum TicketStatus {
+  NEW
+  IN_PROGRESS
+  WAITING_CUSTOMER
+  RESOLVED
+}
+
+model Ticket {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  number      Int          @unique @default(autoincrement())
+  customerId  String       @map("customer_id") @db.Uuid
+  branchId    String?      @map("branch_id") @db.Uuid
+  workOrderId String?      @map("work_order_id") @db.Uuid
+  subject     String
+  status      TicketStatus @default(NEW)
+  assigneeId  String?      @map("assignee_id") @db.Uuid
+  dueAt       DateTime?    @map("due_at") @db.Timestamptz(3)
+  escalatedAt DateTime?    @map("escalated_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer  Customer        @relation(fields: [customerId], references: [id])
+  branch    Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  workOrder WorkOrder?      @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  assignee  Staff?          @relation(fields: [assigneeId], references: [id], onDelete: Restrict)
+  messages  TicketMessage[]
+  rating    Rating?
+
+  @@index([status, dueAt])
+  @@index([customerId])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  ticketId  String   @map("ticket_id") @db.Uuid
+  /// Empty when the customer wrote it.
+  staffId   String?  @map("staff_id") @db.Uuid
+  body      String
+  /// Staff notes that the customer never sees.
+  internal  Boolean  @default(false)
+  fileKeys  String[] @default([]) @map("file_keys")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket Ticket @relation(fields: [ticketId], references: [id])
+  staff  Staff? @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
+}
+
+model Rating {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workOrderId String   @unique @map("work_order_id") @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  stars       Int
+  comment     String   @default("")
+  /// The complaint that a low rating opened.
+  ticketId    String?  @unique @map("ticket_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id])
+  customer  Customer  @relation(fields: [customerId], references: [id])
+  ticket    Ticket?   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+  @@map("ratings")
+}
+
+// ---------------------------------------------------- Notifications and log
+
+model Notification {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  kind       String
+  data       Json      @default("{}")
+  sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  staffId   String?  @map("staff_id") @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  /// What changed. Never holds passwords, codes or connection secrets.
+  details   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  staff  Staff?  @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@map("audit_log")
+}

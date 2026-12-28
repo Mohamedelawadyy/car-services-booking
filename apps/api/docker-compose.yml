@@ -1,0 +1,14 @@
+# For development only: a database and a mailbox that catches every email.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: car_service
+    ports: ['127.0.0.1:5432:5432']
+    volumes: ['db:/var/lib/postgresql/data']
+  mail:
+    image: axllent/mailpit
+    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
+volumes:
+  db:
