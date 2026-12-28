@@ -125,7 +125,7 @@ void main() {
     for (final (key, text) in [
       ('year', '2023'),
       ('plate', 'س ط ر 1234'),
-      ('chassis', 'TEST 123'),
+      ('chassis', 'T 12'),
       ('engine', 'g4la-204417'),
       ('odometer', '١٢٠٠٠'),
     ]) {

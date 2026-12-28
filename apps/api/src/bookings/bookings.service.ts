@@ -386,6 +386,7 @@ const viewBooking = (booking: Prisma.BookingGetPayload<{ include: typeof include
 
 const viewForStaff = (booking: Prisma.BookingGetPayload<{ include: typeof staffInclude }>) => ({
   ...viewBooking(booking),
+  workOrderId: booking.workOrder?.id ?? null,
   madeByStaff: booking.madeByStaff,
   customer: {
     id: booking.customer.id,

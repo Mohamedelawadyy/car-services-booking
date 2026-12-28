@@ -313,10 +313,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chassisNumber => 'رقم الشاسيه';
 
   @override
-  String get chassisHelp => '17 حرف ورقم، مكتوبين في الرخصة';
+  String get chassisHelp => '17 حرف ورقم، والعربيات القديمة أقل';
 
   @override
-  String get chassisError => 'رقم الشاسيه لازم يكون 17 حرف ورقم';
+  String get chassisError => 'راجع رقم الشاسيه في الرخصة';
 
   @override
   String get engineNumber => 'رقم الموتور';

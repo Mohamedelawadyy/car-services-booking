@@ -315,10 +315,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chassisNumber => 'Chassis number';
 
   @override
-  String get chassisHelp => '17 letters and digits, on the licence';
+  String get chassisHelp => '17 letters and digits, fewer on older cars';
 
   @override
-  String get chassisError => 'The chassis number has 17 letters and digits';
+  String get chassisError => 'Check the chassis number on the licence';
 
   @override
   String get engineNumber => 'Engine number';

@@ -656,13 +656,13 @@ abstract class AppLocalizations {
   /// No description provided for @chassisHelp.
   ///
   /// In ar, this message translates to:
-  /// **'17 حرف ورقم، مكتوبين في الرخصة'**
+  /// **'17 حرف ورقم، والعربيات القديمة أقل'**
   String get chassisHelp;
 
   /// No description provided for @chassisError.
   ///
   /// In ar, this message translates to:
-  /// **'رقم الشاسيه لازم يكون 17 حرف ورقم'**
+  /// **'راجع رقم الشاسيه في الرخصة'**
   String get chassisError;
 
   /// No description provided for @engineNumber.

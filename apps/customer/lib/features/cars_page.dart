@@ -196,7 +196,7 @@ class _AddCarPageState extends State<AddCarPage> {
               helperText: l10n.chassisHelp,
             ),
             validator: (text) =>
-                RegExp(r'^[A-Z0-9]{17}$').hasMatch(_compact(text))
+                RegExp(r'^[A-Z0-9]{6,17}$').hasMatch(_compact(text))
                 ? null
                 : l10n.chassisError,
           ),
@@ -208,7 +208,7 @@ class _AddCarPageState extends State<AddCarPage> {
             textCapitalization: TextCapitalization.characters,
             decoration: InputDecoration(labelText: l10n.engineNumber),
             validator: (text) =>
-                RegExp(r'^[A-Z0-9]{5,25}$').hasMatch(_compact(text))
+                RegExp(r'^[A-Z0-9]{4,25}$').hasMatch(_compact(text))
                 ? null
                 : l10n.engineError,
           ),
