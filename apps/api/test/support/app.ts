@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -23,6 +26,7 @@ type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 /** The whole server on its own database, with fake WhatsApp, Google and email. */
 export async function startApp() {
   const [database, providers] = await Promise.all([createDatabase(), startProviders()]);
+  const filesDir = await mkdtemp(join(tmpdir(), 'car-service-files-'));
   const env = readEnv({
     NODE_ENV: 'test',
     DATABASE_URL: database.url,
@@ -31,6 +35,7 @@ export async function startApp() {
     WHATSAPP_API_URL: providers.url,
     FIREBASE_CERTS_URL: `${providers.url}/certs`,
     TRUSTED_PROXIES: '1',
+    FILES_DIR: filesDir,
   });
   const module = await Test.createTestingModule({ imports: [AppModule.with(env)] }).compile();
   const app = module.createNestApplication<NestExpressApplication>({ logger: false });
@@ -51,6 +56,8 @@ export async function startApp() {
       return body ? call.send(body) : call;
     };
     return {
+      upload: (path: string, content: Buffer) =>
+        send('post')(path).attach('file', content, 'photo.jpg'),
       get: send('get'),
       post: send('post'),
       put: send('put'),
@@ -138,6 +145,7 @@ export async function startApp() {
       await app.close();
       await providers.stop();
       await database.drop();
+      await rm(filesDir, { recursive: true });
     },
   };
 }

@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound } from '../common/errors.js';
 import type { Prisma, Vehicle } from '../generated/prisma/client.js';
 import { type Db, isUniqueViolation } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DueService } from './due.service.js';
 
 export interface VehicleInput {
   modelId: string;
@@ -46,6 +47,7 @@ export class VehiclesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly due: DueService,
   ) {}
 
   async listOwned(customerId: string) {
@@ -54,7 +56,8 @@ export class VehiclesService {
       include: vehicleInclude,
       orderBy: { createdAt: 'asc' },
     });
-    return rows.map(viewVehicle);
+    const due = await this.due.forCars(rows);
+    return rows.map((r) => ({ ...viewVehicle(r), due: due.get(r.id) ?? [] }));
   }
 
   /** By the customer, or by the reception for someone on the phone. */

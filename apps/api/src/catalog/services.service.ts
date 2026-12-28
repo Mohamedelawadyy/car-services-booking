@@ -25,6 +25,13 @@ export interface PriceException {
   price: number;
 }
 
+/** Remind after this distance or time. Without a model, for every model. */
+export interface RuleInput {
+  modelId: string | null;
+  everyKm: number | null;
+  everyMonths: number | null;
+}
+
 export interface CarModelInput {
   make: string;
   name: string;
@@ -32,7 +39,7 @@ export interface CarModelInput {
   yearTo?: number | null;
 }
 
-const include = { prices: true } satisfies Prisma.ServiceInclude;
+const include = { prices: true, rules: true } satisfies Prisma.ServiceInclude;
 type ServiceWithPrices = Prisma.ServiceGetPayload<{ include: typeof include }>;
 
 /** Services, their prices, and the car models. The same for every branch. */
@@ -103,6 +110,25 @@ export class ServicesService {
     });
   }
 
+  async setRules(actor: StaffActor, id: string, rules: RuleInput[]) {
+    actor.access.require('catalog.manage', null);
+    return this.prisma.$transaction(async (tx) => {
+      await this.checkScopes(
+        tx,
+        rules.map(({ modelId }) => ({ modelId, branchId: null })),
+      );
+      const service = await tx.service.update({
+        where: { id },
+        data: { rules: { deleteMany: {}, create: rules } },
+        include,
+      });
+      await this.log(tx, actor, 'service.rules_changed', 'service', id, {
+        rules: rules.map((r) => ({ ...r })),
+      });
+      return viewManaged(service);
+    });
+  }
+
   listModels(all: boolean) {
     return this.prisma.carModel.findMany({
       where: all ? {} : { active: true },
@@ -135,7 +161,7 @@ export class ServicesService {
     });
   }
 
-  private async checkScopes(tx: Db, exceptions: PriceException[]) {
+  private async checkScopes(tx: Db, exceptions: Pick<PriceException, 'modelId' | 'branchId'>[]) {
     const models = [...new Set(exceptions.flatMap((e) => e.modelId ?? []))];
     const branches = [...new Set(exceptions.flatMap((e) => e.branchId ?? []))];
     if ((await tx.carModel.count({ where: { id: { in: models } } })) !== models.length) {
@@ -180,4 +206,9 @@ const viewManaged = (service: ServiceWithPrices) => ({
   ...viewService(service),
   visible: service.visible,
   ...viewPrices(service),
+  rules: service.rules.map(({ modelId, everyKm, everyMonths }) => ({
+    modelId,
+    everyKm,
+    everyMonths,
+  })),
 });

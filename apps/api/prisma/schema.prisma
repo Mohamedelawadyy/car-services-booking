@@ -15,17 +15,19 @@ datasource db {
 
 /// A single row (id = 1).
 model BusinessSettings {
-  id             Int      @id @default(1)
-  brandId        String   @map("brand_id")
-  nameAr         String   @map("name_ar")
-  nameEn         String   @map("name_en")
-  currency       String   @default("EGP")
+  id               Int      @id @default(1)
+  brandId          String   @map("brand_id")
+  nameAr           String   @map("name_ar")
+  nameEn           String   @map("name_en")
+  currency         String   @default("EGP")
   /// The VAT line shows on invoices only when the buyer is registered.
-  vatRegistered  Boolean  @default(false) @map("vat_registered")
-  vatRate        Decimal  @default(14) @map("vat_rate") @db.Decimal(5, 2)
-  taxNumber      String?  @map("tax_number")
-  taxLinkEnabled Boolean  @default(false) @map("tax_link_enabled")
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  vatRegistered    Boolean  @default(false) @map("vat_registered")
+  vatRate          Decimal  @default(14) @map("vat_rate") @db.Decimal(5, 2)
+  taxNumber        String?  @map("tax_number")
+  taxLinkEnabled   Boolean  @default(false) @map("tax_link_enabled")
+  /// A complaint without an answer for this long goes to the branch manager.
+  ticketReplyHours Int      @default(24) @map("ticket_reply_hours")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("business_settings")
 }
@@ -890,8 +892,11 @@ model Rating {
 model Notification {
   id         String    @id @default(uuid(7)) @db.Uuid
   customerId String    @map("customer_id") @db.Uuid
+  /// The app writes the text, in the customer's language: see notify.ts.
   kind       String
   data       Json      @default("{}")
+  /// Stops a reminder from being made twice.
+  onceKey    String?   @unique @map("once_key")
   sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
   readAt     DateTime? @map("read_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

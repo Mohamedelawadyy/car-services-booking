@@ -20,6 +20,8 @@ const envSchema = z.object({
    * lets a client fake its address and dodge the limits on codes.
    */
   TRUSTED_PROXIES: z.coerce.number().int().min(0).default(0),
+  /** Photos are kept here. Back it up together with the database. */
+  FILES_DIR: z.string().min(1).default('./files'),
   WHATSAPP_API_URL: z.url().default('https://graph.facebook.com/v25.0'),
   FIREBASE_CERTS_URL: z
     .url()

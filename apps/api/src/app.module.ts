@@ -26,18 +26,22 @@ import { CustomerAuthController } from './customers/customer-auth.controller.js'
 import { CustomerAuthService } from './customers/customer-auth.service.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { MeController } from './customers/me.controller.js';
+import { FilesService } from './files/files.service.js';
 import { HealthController } from './health.controller.js';
 import {
   InvoicesController,
   MyInvoicesController,
 } from './invoices/invoices.controller.js';
 import { InvoicesService } from './invoices/invoices.service.js';
+import { JobsService } from './notifications/jobs.service.js';
+import { NotificationsController } from './notifications/notifications.controller.js';
 import { ChannelStore } from './otp/channel-store.js';
 import { ChannelSender, FirebaseVerifier } from './otp/channels.js';
 import { OtpService } from './otp/otp.service.js';
 import { OtpSettingsController } from './otp/otp-settings.controller.js';
 import { OtpSettingsService } from './otp/otp-settings.service.js';
 import { PrismaService } from './prisma/prisma.service.js';
+import { ReportsController } from './reports/reports.controller.js';
 import { SessionService } from './sessions/session.service.js';
 import { BusinessController, PublicConfigController } from './settings/business.controller.js';
 import { StaffAuthController } from './staff/staff-auth.controller.js';
@@ -45,12 +49,15 @@ import { RolesController, StaffController } from './staff/staff.controller.js';
 import { StaffService } from './staff/staff.service.js';
 import { PartsController, StockController, SuppliersController } from './stock/stock.controller.js';
 import { StockService } from './stock/stock.service.js';
+import { MyTicketsController, TicketsController } from './tickets/tickets.controller.js';
+import { TicketsService } from './tickets/tickets.service.js';
+import { DueService } from './vehicles/due.service.js';
 import { HistoryService } from './vehicles/history.service.js';
 import { MyVehiclesController, VehiclesController } from './vehicles/vehicles.controller.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 import {
   ArrivalController,
-  MyDecisionsController,
+  MyVisitController,
   WorkOrdersController,
 } from './work-orders/work-orders.controller.js';
 import { WorkOrdersService } from './work-orders/work-orders.service.js';
@@ -91,7 +98,11 @@ export class AppModule {
         VehiclesController,
         MyBookingsController,
         BookingsController,
-        MyDecisionsController,
+        MyVisitController,
+        MyTicketsController,
+        TicketsController,
+        NotificationsController,
+        ReportsController,
         ArrivalController,
         WorkOrdersController,
         MyInvoicesController,
@@ -130,6 +141,10 @@ export class AppModule {
         BookingsService,
         HistoryService,
         StockService,
+        FilesService,
+        TicketsService,
+        DueService,
+        JobsService,
         WorkOrdersService,
         InvoicesService,
       ],

@@ -6,6 +6,7 @@ import { priceFor } from '../catalog/prices.js';
 import { badRequest, conflict, notFound } from '../common/errors.js';
 import { addDays, addMinutes, atLocal, localDay, toDateColumn, weekdayOf } from '../common/time.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { notify } from '../notifications/notify.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockVehicle, OPEN, vehicleInclude, viewVehicle } from '../vehicles/vehicles.service.js';
@@ -42,7 +43,7 @@ const include = {
   vehicle: { include: vehicleInclude },
   services: { include: { service: true } },
   workOrder: {
-    include: { items: { include: itemInclude, orderBy: { id: 'asc' } }, invoice: true },
+    include: { items: { include: itemInclude, orderBy: { id: 'asc' } }, invoice: true, attachments: true, rating: true },
   },
 } satisfies Prisma.BookingInclude;
 const staffInclude = { ...include, customer: true } satisfies Prisma.BookingInclude;
@@ -134,6 +135,11 @@ export class BookingsService {
           from: found.startsAt.toISOString(),
           to: span.startsAt.toISOString(),
         });
+        await notify(tx, found.customerId, 'BOOKING_MOVED', {
+          bookingId: id,
+          number: found.number,
+          startsAt: span.startsAt.toISOString(),
+        });
       }
     });
   }
@@ -141,7 +147,14 @@ export class BookingsService {
   async cancel(id: string, by: BookedBy, actor?: StaffActor) {
     await this.prisma.$transaction(async (tx) => {
       await this.change(tx, id, by, { status: 'CANCELLED' });
-      if (actor) await this.log(tx, actor, 'booking.cancelled', await this.head(tx, id));
+      if (actor) {
+        const booking = await this.head(tx, id);
+        await this.log(tx, actor, 'booking.cancelled', booking);
+        await notify(tx, booking.customerId, 'BOOKING_CANCELLED', {
+          bookingId: id,
+          number: booking.number,
+        });
+      }
     });
   }
 
@@ -365,6 +378,8 @@ const viewBooking = (booking: Prisma.BookingGetPayload<{ include: typeof include
         .reduce((sum, i) => sum.add(i.total), new Prisma.Decimal(0))
         .toNumber(),
       invoiceId: order.invoice?.id ?? null,
+      photos: order.attachments.map(({ id, caption }) => ({ id, caption })),
+      stars: order.rating?.stars ?? null,
     },
   };
 };

@@ -16,6 +16,9 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+RUN mkdir /files && chown node:node /files
+ENV FILES_DIR=/files
+VOLUME /files
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

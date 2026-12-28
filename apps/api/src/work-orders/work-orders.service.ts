@@ -8,6 +8,7 @@ import { badRequest, conflict, forbidden, notFound } from '../common/errors.js';
 import { addDays, localDay, toDateColumn } from '../common/time.js';
 import { type BookingStatus, Prisma } from '../generated/prisma/client.js';
 import { balanceOf, invoiceInclude } from '../invoices/balance.js';
+import { notify } from '../notifications/notify.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { releaseItem, reserveParts, warehousesFor } from '../stock/stock.js';
@@ -34,6 +35,7 @@ export interface Decision {
 const include = {
   technician: true,
   engine: true,
+  attachments: { orderBy: { id: 'asc' } },
   items: { include: itemInclude, orderBy: { id: 'asc' } },
   invoice: { include: invoiceInclude },
   booking: { include: { customer: true, branch: true, vehicle: { include: vehicleInclude } } },
@@ -178,6 +180,8 @@ export class WorkOrdersService {
         data: { ...data, workOrderId: id, reason: input.reason, quantity: input.quantity },
       });
       await this.setStatus(tx, visit, 'AWAITING_APPROVAL');
+      // One message is enough while the customer has not answered yet.
+      if (!pendingIn(visit)) await this.tell(tx, visit, 'APPROVAL_NEEDED');
     });
   }
 
@@ -249,6 +253,7 @@ export class WorkOrdersService {
         throw conflict('parts_not_issued', 'Some agreed parts were not issued');
       }
       await this.setStatus(tx, visit, 'READY');
+      await this.tell(tx, visit, 'CAR_READY');
     });
   }
 
@@ -276,8 +281,33 @@ export class WorkOrdersService {
       });
       await tx.workOrder.update({ where: { id }, data: { deliveredAt: new Date() } });
       await this.setStatus(tx, visit, 'DELIVERED');
+      await this.tell(tx, visit, 'CAR_DELIVERED');
       await this.log(tx, actor, 'work_order.delivered', id, booking.branchId);
     });
+  }
+
+  /** What the customer sees too, such as the worn part. */
+  async addPhoto(actor: StaffActor, id: string, fileKey: string, caption: string) {
+    await this.change(actor, id, async (tx) => {
+      await tx.workOrderAttachment.create({ data: { workOrderId: id, fileKey, caption } });
+    });
+  }
+
+  async photoKey(actor: StaffActor, id: string, photoId: string): Promise<string> {
+    const visit = await this.visible(this.prisma, actor, id);
+    return keyOf(visit.attachments.find((a) => a.id === photoId));
+  }
+
+  async ownPhotoKey(customerId: string, bookingId: string, photoId: string): Promise<string> {
+    return keyOf(
+      await this.prisma.workOrderAttachment.findFirst({
+        where: { id: photoId, workOrder: { bookingId, booking: { customerId } } },
+      }),
+    );
+  }
+
+  private tell(tx: Db, { booking }: Visit, kind: 'APPROVAL_NEEDED' | 'CAR_READY' | 'CAR_DELIVERED') {
+    return notify(tx, booking.customerId, kind, { bookingId: booking.id, number: booking.number });
   }
 
   private async decide(tx: Db, visit: Visit, decisions: Decision[]) {
@@ -467,6 +497,7 @@ export class WorkOrdersService {
         .filter(isAgreed)
         .reduce((sum, i) => sum.add(i.unitPrice.mul(i.quantity)), new Prisma.Decimal(0))
         .toNumber(),
+      photos: visit.attachments.map(({ id, caption }) => ({ id, caption })),
       invoice: invoice && {
         id: invoice.id,
         number: invoice.number,
@@ -475,6 +506,11 @@ export class WorkOrdersService {
     };
   }
 }
+
+const keyOf = (photo: { fileKey: string } | null | undefined): string => {
+  if (!photo) throw notFound('Photo');
+  return photo.fileKey;
+};
 
 const invoiced = () => conflict('invoiced', 'The invoice is out. Use a credit note');
 

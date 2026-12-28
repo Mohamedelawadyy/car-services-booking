@@ -42,6 +42,21 @@ const pricesSchema = z.strictObject({
     ),
 });
 
+const rulesSchema = z.strictObject({
+  rules: z
+    .array(
+      z
+        .strictObject({
+          modelId: z.uuid().nullable(),
+          everyKm: z.number().int().min(500).max(500_000).nullable(),
+          everyMonths: z.number().int().min(1).max(120).nullable(),
+        })
+        .refine((r) => r.everyKm !== null || r.everyMonths !== null, 'needs_distance_or_months'),
+    )
+    .max(500)
+    .refine((list) => new Set(list.map((r) => r.modelId)).size === list.length, 'repeated_model'),
+});
+
 const year = z.number().int().min(1950).max(2100);
 const modelFields = z.strictObject({
   make: z.string().trim().min(1).max(60),
@@ -113,6 +128,15 @@ export class ServicesController {
     @Body({ schema: pricesSchema }) body: z.output<typeof pricesSchema>,
   ) {
     return this.services.setPrices(actor, serviceId, body.price, body.exceptions);
+  }
+
+  @Put(':id/rules')
+  setRules(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', id) serviceId: string,
+    @Body({ schema: rulesSchema }) body: z.output<typeof rulesSchema>,
+  ) {
+    return this.services.setRules(actor, serviceId, body.rules);
   }
 }
 

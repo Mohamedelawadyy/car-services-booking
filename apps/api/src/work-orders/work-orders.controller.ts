@@ -8,6 +8,7 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
@@ -20,6 +21,7 @@ import {
 } from '../access/auth.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { engineSchema, nameSchema } from '../common/contacts.js';
+import { FilesService, PhotoUpload } from '../files/files.service.js';
 import { InvoicesService } from '../invoices/invoices.service.js';
 import { WorkOrdersService } from './work-orders.service.js';
 
@@ -56,16 +58,26 @@ const notesSchema = z.strictObject({ notes: z.string().trim().max(5000) });
 const engineBody = z.strictObject({ engineNumber: engineSchema });
 const issueSchema = z.strictObject({ discount: money.default(0) });
 
-/** The customer's answer to extra work. */
-@Controller('me/bookings/:id/decisions')
+/** The customer's side of a visit: photos, and the answer to extra work. */
+@Controller('me/bookings/:id')
 @CustomerOnly()
-export class MyDecisionsController {
+export class MyVisitController {
   constructor(
     private readonly orders: WorkOrdersService,
     private readonly bookings: BookingsService,
+    private readonly files: FilesService,
   ) {}
 
-  @Post()
+  @Get('photos/:photoId')
+  async photo(
+    @CurrentCustomer() { customer }: CustomerActor,
+    @Param('id', id) bookingId: string,
+    @Param('photoId', id) photoId: string,
+  ) {
+    return this.files.read(await this.orders.ownPhotoKey(customer.id, bookingId, photoId));
+  }
+
+  @Post('decisions')
   @HttpCode(200)
   async decide(
     @CurrentCustomer() { customer }: CustomerActor,
@@ -98,6 +110,7 @@ export class WorkOrdersController {
   constructor(
     private readonly orders: WorkOrdersService,
     private readonly invoices: InvoicesService,
+    private readonly files: FilesService,
   ) {}
 
   /** The service decides: all of the branch, or only one's own cars. */
@@ -193,6 +206,30 @@ export class WorkOrdersController {
   ) {
     await this.orders.changeEngine(actor, orderId, body.engineNumber);
     return this.orders.read(actor, orderId);
+  }
+
+  @Post(':id/photos')
+  @StaffOnly('work_orders.update')
+  @PhotoUpload()
+  async addPhoto(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', id) orderId: string,
+    @Body('caption', { schema: z.string().trim().max(200).default('') }) caption: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    await this.orders.read(actor, orderId);
+    await this.orders.addPhoto(actor, orderId, await this.files.savePhoto(file), caption);
+    return this.orders.read(actor, orderId);
+  }
+
+  @Get(':id/photos/:photoId')
+  @StaffOnly()
+  async photo(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', id) orderId: string,
+    @Param('photoId', id) photoId: string,
+  ) {
+    return this.files.read(await this.orders.photoKey(actor, orderId, photoId));
   }
 
   @Post(':id/ready')

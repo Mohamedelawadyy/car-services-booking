@@ -5,10 +5,11 @@ Prisma. Every buyer gets their own copy with their own database.
 
 Working now: customer sign-in with a code, staff sign-in, roles and
 permissions, settings, branches, services and prices, cars, bookings, work
-orders, stock, invoices, warranties and the history of each car.
+orders with photos, stock, invoices, warranties, the history of each car,
+complaints, ratings, reminders and reports.
 
-Not yet: complaints, ratings, notifications and maintenance reminders, reports,
-photos on a work order, and invoices as PDF files. Their tables exist.
+Not yet: push messages to the phone (notifications show inside the app), and
+connecting to the tax authority.
 
 ## Run it on your machine
 
@@ -44,6 +45,7 @@ and the mail server are replaced by local stand-ins.
 1. Create an empty database, and new values for `JWT_SECRET` and
    `ENCRYPTION_KEY`. Keep a safe copy of `ENCRYPTION_KEY`.
 2. Build the image: `docker build -t car-service-api .`
+   When you run it, mount a volume on `/files`. It holds the photos.
 3. Create the tables:
    `docker build --target migrate -t car-service-migrate . && docker run --rm --env-file buyer.env car-service-migrate`.
    Repeat this before each new version.
@@ -78,25 +80,31 @@ The apps show their own text for each `code`.
 | `GET POST /me/bookings`, `GET /me/bookings/:id`, `POST …/reschedule`, `POST …/cancel` | customer | Own bookings |
 | `POST /me/bookings/:id/decisions` | customer | Agree to extra work, or refuse it |
 | `GET /me/invoices`, `GET /me/invoices/:id`, `GET /me/vehicles/:id/history` | customer | |
+| `GET /me/tickets`, `POST /me/tickets`, `POST …/messages`, `POST …/photos` | customer | Complaints |
+| `POST /me/bookings/:id/rating`, `GET /me/bookings/:id/photos/:photoId` | customer | |
+| `GET /me/notifications`, `POST /me/notifications/read` | customer | |
 | `GET /bookings?branchId&day`, `GET /bookings/:id` | `bookings.view` | A branch's day |
 | `POST /bookings`, `GET /bookings/slots`, `POST /bookings/:id/reschedule`, `…/cancel`, `…/no-show` | `bookings.manage` | Also for people who call |
 | `GET /customers?search`, `GET /customers/:id`, `GET /vehicles/:id` | `customers.view` | By name, phone, plate or chassis |
 | `POST /customers`, `POST /customers/:id/vehicles`, `POST /vehicles/:id/verify` | `bookings.manage` | |
 | `POST /bookings/:id/arrive` | `bookings.manage` | Opens the work order |
 | `GET /work-orders?branchId`, `GET /work-orders/:id` | `work_orders.view`, or the car's own technician | Cars in the branch now |
-| `POST /work-orders/:id/start`, `…/items`, `…/ready`, `PUT …/notes` | `work_orders.update` | |
+| `POST /work-orders/:id/start`, `…/items`, `…/photos`, `…/ready`, `PUT …/notes` | `work_orders.update` | |
 | `PUT …/technician`, `POST …/decisions`, `POST …/deliver` | also `work_orders.view` | For the reception, not the technician |
 | `POST /work-orders/:id/engine` | `vehicles.change_identity` | A new engine fitted here |
 | `POST /work-orders/:id/invoice`, `POST /invoices/:id/payments` | `invoices.issue` | |
 | `POST /invoices/:id/credit-notes`, `…/refunds`, any discount | `invoices.discount` | |
 | `GET /invoices?branchId&customerId&from&to`, `GET /invoices/:id` | `invoices.view` | |
+| `POST /tickets` | `tickets.open` | For a customer who calls |
+| `GET /tickets?status&mine`, `GET /tickets/:id`, `POST …/messages`, `PUT …/assignee`, `PUT …/branch`, `POST …/resolve` | `tickets.reply` | |
+| `GET /reports?from&to&branchId` | `reports.view` | |
 | `GET /stock?warehouseId&search&low`, `/stock/warehouses`, `/stock/movements`, `/stock/purchases`, `/stock/requests`, `/parts?search`, `/parts/:id/availability` | `stock.view` | Costs only with `stock.view_cost` |
 | `POST /stock/purchases`, `/stock/transfers`, `POST /stock/requests/:itemId/issue`, `…/return`, `…/reserve`, `…/release`, `/suppliers` | `stock.move` | |
 | `PUT /stock/purchases/:id/costs` | `stock.view_cost` | |
 | `POST /stock/adjustments`, `PUT /stock/warehouses/:id/parts/:id/alert` | `stock.adjust` | |
 | `POST /parts`, `PATCH /parts/:id` | `catalog.manage` | |
 | `PATCH /vehicles/:id`, `POST …/engine`, `POST …/transfer` | `vehicles.change_identity` | Fix numbers, record a new engine, change the owner |
-| `GET POST /services`, `PATCH /services/:id`, `PUT /services/:id/prices` | `catalog.manage` | Changes need it in every branch |
+| `GET POST /services`, `PATCH /services/:id`, `PUT /services/:id/prices`, `PUT /services/:id/rules` | `catalog.manage` | Changes need it in every branch |
 | `GET POST /car-models`, `PATCH /car-models/:id` | `catalog.manage` | |
 | `GET POST /branches`, `PATCH /branches/:id`, `PUT …/hours`, `GET …/closures`, `PUT DELETE …/closures/:day` | `settings.manage` | |
 | `POST /staff/auth/login`, `/refresh`, `/logout`, `/password` | staff | |
@@ -145,6 +153,12 @@ The apps show their own text for each `code`.
   only when its invoice is paid in full, and its warranties start on that day.
 - **Locks.** A change to a visit or its invoice calls `lockWorkOrder` first.
   Stock is locked after it, through `lockStock`.
+- **Reminders** are made every five minutes by `JobsService`. Each has a key, so
+  several servers never send one twice. The due date is six months after the
+  last visit, or whatever the center sets, and the distance uses the last
+  reading we know.
+- **Photos** are in `FILES_DIR`, named at random. Back it up with the database.
+  They are only served through routes that check who is asking.
 - **Accounts made by the reception** belong to the first person who signs in
   with that phone or email.
 - **Time zone.** Opening hours are in Cairo time (`src/common/time.ts`).

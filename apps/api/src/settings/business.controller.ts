@@ -13,6 +13,7 @@ const updateSchema = z.strictObject({
   vatRegistered: z.boolean().optional(),
   vatRate: z.number().min(0).max(100).multipleOf(0.01).optional(),
   taxNumber: z.string().trim().max(50).nullish(),
+  ticketReplyHours: z.number().int().min(1).max(720).optional(),
 });
 
 /** Colors, logo and layout are in the app's brand file, not here. */
@@ -55,6 +56,7 @@ const view = (settings: BusinessSettings) => ({
   vatRegistered: settings.vatRegistered,
   vatRate: settings.vatRate.toNumber(),
   taxNumber: settings.taxNumber,
+  ticketReplyHours: settings.ticketReplyHours,
 });
 
 /** What the customer app needs before anyone signs in. */

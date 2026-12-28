@@ -49,7 +49,7 @@ describe('a customer adds a car', () => {
       model: { make: 'Demo', name: 'Sedan' },
     });
     const list = await owner.get('/me/vehicles').expect(200);
-    expect(list.body).toEqual([added.body]);
+    expect(list.body).toMatchObject([added.body]);
     const again = await owner.post('/me/vehicles', details).expect(409);
     expect(again.body.code).toBe('car_already_added');
   });

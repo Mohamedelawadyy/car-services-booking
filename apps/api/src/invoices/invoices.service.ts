@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { badRequest, conflict, notFound } from '../common/errors.js';
 import { addDays, atLocal, localDay } from '../common/time.js';
 import { type PaymentMethod, Prisma } from '../generated/prisma/client.js';
+import { notify } from '../notifications/notify.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isAgreed, lineTotal } from '../work-orders/items.js';
@@ -94,6 +95,10 @@ export class InvoicesService {
         number: invoice.number,
         total: total.toNumber(),
         discount: discountAmount,
+      });
+      await notify(tx, customerId, 'INVOICE_ISSUED', {
+        invoiceId: invoice.id,
+        number: invoice.number,
       });
       return invoice.id;
     });
