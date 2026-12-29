@@ -12,6 +12,7 @@ import { emailSchema } from '../common/contacts.js';
 import { badRequest, tooMany, unauthorized } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { refreshSchema, SessionService } from '../sessions/session.service.js';
+import { activeFeatures } from '../settings/features.js';
 import { hashPassword, passwordMatches, passwordSchema } from './passwords.js';
 import { viewStaff } from './staff.service.js';
 
@@ -76,8 +77,8 @@ export class StaffAuthController {
   @Get('me')
   @StaffOnly()
   @AllowTemporaryPassword()
-  me(@CurrentStaff() { staff, access }: StaffActor) {
-    return { ...viewStaff(staff), access };
+  async me(@CurrentStaff() { staff, access }: StaffActor) {
+    return { ...viewStaff(staff), access, features: await activeFeatures(this.prisma) };
   }
 
   @Post('password')

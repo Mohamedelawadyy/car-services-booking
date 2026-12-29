@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import {
   CurrentCustomer,
@@ -11,6 +11,7 @@ import {
 import { daySchema } from '../common/time.js';
 import { PaymentMethod } from '../generated/prisma/client.js';
 import { InvoicesService } from './invoices.service.js';
+import { invoicePdf } from './pdf.js';
 
 const id = { schema: z.uuid() };
 const amount = z.number().positive().max(10_000_000).multipleOf(0.01);
@@ -29,6 +30,12 @@ const listQuery = {
   }),
 };
 
+const asFile = async (invoice: Parameters<typeof invoicePdf>[0]) =>
+  new StreamableFile(await invoicePdf(invoice), {
+    type: 'application/pdf',
+    disposition: `inline; filename="invoice-${invoice.number}.pdf"`,
+  });
+
 @Controller('me/invoices')
 @CustomerOnly()
 export class MyInvoicesController {
@@ -42,6 +49,11 @@ export class MyInvoicesController {
   @Get(':id')
   read(@CurrentCustomer() { customer }: CustomerActor, @Param('id', id) invoiceId: string) {
     return this.invoices.readOwn(customer.id, invoiceId);
+  }
+
+  @Get(':id/pdf')
+  async pdf(@CurrentCustomer() { customer }: CustomerActor, @Param('id', id) invoiceId: string) {
+    return asFile(await this.invoices.readOwn(customer.id, invoiceId));
   }
 }
 
@@ -59,6 +71,12 @@ export class InvoicesController {
   @StaffOnly('invoices.view')
   read(@CurrentStaff() actor: StaffActor, @Param('id', id) invoiceId: string) {
     return this.invoices.read(actor, invoiceId);
+  }
+
+  @Get(':id/pdf')
+  @StaffOnly('invoices.view')
+  async pdf(@CurrentStaff() actor: StaffActor, @Param('id', id) invoiceId: string) {
+    return asFile(await this.invoices.read(actor, invoiceId));
   }
 
   @Post(':id/payments')

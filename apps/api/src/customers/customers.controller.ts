@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentStaff, type StaffActor, StaffOnly } from '../access/auth.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -24,6 +24,8 @@ const createSchema = z.strictObject({
   phone: phoneSchema,
   email: emailSchema.nullish(),
 });
+
+const marketingSchema = z.strictObject({ agreed: z.boolean() });
 
 const include = {
   ownerships: { where: { to: null }, include: { vehicle: { include: vehicleInclude } } },
@@ -99,6 +101,30 @@ export class CustomersController {
       });
       return view(customer);
     });
+  }
+
+  /** What the customer said at the desk or on the phone. */
+  @Put(':id/marketing')
+  @StaffOnly('bookings.manage')
+  async setMarketing(
+    @CurrentStaff() { staff }: StaffActor,
+    @Param('id', id) customerId: string,
+    @Body({ schema: marketingSchema }) { agreed }: z.output<typeof marketingSchema>,
+  ) {
+    await this.read(customerId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.customer.update({
+        where: { id: customerId },
+        data: { marketingAt: agreed ? new Date() : null },
+      });
+      await this.audit.log(tx, {
+        staffId: staff.id,
+        action: agreed ? 'customer.offers_agreed' : 'customer.offers_refused',
+        entity: 'customer',
+        entityId: customerId,
+      });
+    });
+    return this.read(customerId);
   }
 
   @Post(':id/vehicles')

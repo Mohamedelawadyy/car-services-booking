@@ -23,6 +23,7 @@ import { BookingsService } from '../bookings/bookings.service.js';
 import { engineSchema, nameSchema } from '../common/contacts.js';
 import { FilesService, PhotoUpload } from '../files/files.service.js';
 import { InvoicesService } from '../invoices/invoices.service.js';
+import { inspectionSchema } from './inspection.js';
 import { WorkOrdersService } from './work-orders.service.js';
 
 const id = { schema: z.uuid() };
@@ -33,6 +34,7 @@ const common = {
   quantity: z.number().int().min(1).max(1000).default(1),
   reason: z.string().trim().max(500).default(''),
   warrantyId: z.uuid().optional(),
+  recallId: z.uuid().optional(),
 };
 const itemSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('PART'), partId: z.uuid(), ...common }),
@@ -56,6 +58,18 @@ type Decisions = z.output<typeof decisionsSchema>;
 const technicianSchema = z.strictObject({ technicianId: z.uuid().nullable() });
 const notesSchema = z.strictObject({ notes: z.string().trim().max(5000) });
 const engineBody = z.strictObject({ engineNumber: engineSchema });
+const recordedSchema = z.strictObject({
+  recordedAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
+});
+const photoFields = {
+  schema: z.strictObject({
+    caption: z.string().trim().max(200).default(''),
+    /** The extra work that it shows. */
+    itemId: z.uuid().optional(),
+    /** The car as it came in. */
+    arrival: z.stringbool().default(false),
+  }),
+};
 const issueSchema = z.strictObject({ discount: money.default(0) });
 
 /** The customer's side of a visit: photos, and the answer to extra work. */
@@ -75,6 +89,17 @@ export class MyVisitController {
     @Param('photoId', id) photoId: string,
   ) {
     return this.files.read(await this.orders.ownPhotoKey(customer.id, bookingId, photoId));
+  }
+
+  @Post('inspection/confirm')
+  @HttpCode(200)
+  async confirmInspection(
+    @CurrentCustomer() { customer }: CustomerActor,
+    @Param('id', id) bookingId: string,
+    @Body({ schema: recordedSchema }) body: z.output<typeof recordedSchema>,
+  ) {
+    await this.orders.confirmOwnInspection(customer.id, bookingId, body.recordedAt);
+    return this.bookings.readOwn(customer.id, bookingId);
   }
 
   @Post('decisions')
@@ -162,6 +187,36 @@ export class WorkOrdersController {
     return this.orders.read(actor, orderId);
   }
 
+  @Put(':id/inspection')
+  @StaffOnly('work_orders.update')
+  async inspect(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', id) orderId: string,
+    @Body({ schema: inspectionSchema }) body: z.output<typeof inspectionSchema>,
+  ) {
+    await this.orders.inspect(actor, orderId, body);
+    return this.orders.read(actor, orderId);
+  }
+
+  @Post(':id/inspection/confirm')
+  @HttpCode(200)
+  @StaffOnly('work_orders.update')
+  async confirmInspection(@CurrentStaff() actor: StaffActor, @Param('id', id) orderId: string) {
+    await this.orders.confirmInspectionFor(actor, orderId);
+    return this.orders.read(actor, orderId);
+  }
+
+  @Post(':id/recalls/:recallId')
+  @StaffOnly('work_orders.update')
+  async fixRecall(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', id) orderId: string,
+    @Param('recallId', id) recallId: string,
+  ) {
+    await this.orders.fixRecall(actor, orderId, recallId);
+    return this.orders.read(actor, orderId);
+  }
+
   @Post(':id/items')
   @StaffOnly('work_orders.update')
   async addItem(
@@ -214,11 +269,23 @@ export class WorkOrdersController {
   async addPhoto(
     @CurrentStaff() actor: StaffActor,
     @Param('id', id) orderId: string,
-    @Body('caption', { schema: z.string().trim().max(200).default('') }) caption: string,
+    @Body(photoFields) fields: z.output<typeof photoFields.schema>,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     await this.orders.read(actor, orderId);
-    await this.orders.addPhoto(actor, orderId, await this.files.savePhoto(file), caption);
+    const fileKey = await this.files.savePhoto(file);
+    await this.orders.addPhoto(actor, orderId, { ...fields, fileKey });
+    return this.orders.read(actor, orderId);
+  }
+
+  @Delete(':id/photos/:photoId')
+  @StaffOnly('work_orders.update')
+  async removePhoto(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', id) orderId: string,
+    @Param('photoId', id) photoId: string,
+  ) {
+    await this.orders.removePhoto(actor, orderId, photoId);
     return this.orders.read(actor, orderId);
   }
 

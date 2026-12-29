@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { badRequest, conflict, notFound } from '../common/errors.js';
 import { addDays, atLocal, localDay } from '../common/time.js';
 import { type PaymentMethod, Prisma } from '../generated/prisma/client.js';
+import { bookedOffer, visitDiscount } from '../marketing/offers.js';
 import { notify } from '../notifications/notify.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -48,7 +49,7 @@ export class InvoicesService {
       await lockWorkOrder(tx, workOrderId);
       const order = await tx.workOrder.findUnique({
         where: { id: workOrderId },
-        include: { booking: true, invoice: true, items: { orderBy: { id: 'asc' } } },
+        include: { booking: { include: bookedOffer }, invoice: true, items: { orderBy: { id: 'asc' } } },
       });
       if (!order) throw notFound('Work order');
       const { branchId, customerId } = order.booking;
@@ -60,7 +61,9 @@ export class InvoicesService {
       const lines = order.items.filter(isAgreed);
       if (lines.length === 0) throw conflict('nothing_to_charge', 'Nothing was agreed on');
       const subtotal = lines.reduce((sum, i) => sum.add(lineTotal(i)), new Prisma.Decimal(0));
-      const discount = new Prisma.Decimal(discountAmount);
+      // The offer was promised to the customer, so it needs nobody's permission.
+      const offer = visitDiscount(order.booking, order.items);
+      const discount = offer.add(discountAmount);
       if (discount.greaterThan(subtotal)) {
         throw badRequest('discount_too_high', 'The discount is more than the invoice');
       }
@@ -95,6 +98,7 @@ export class InvoicesService {
         number: invoice.number,
         total: total.toNumber(),
         discount: discountAmount,
+        ...(offer.isZero() ? {} : { offer: offer.toNumber() }),
       });
       await notify(tx, customerId, 'INVOICE_ISSUED', {
         invoiceId: invoice.id,

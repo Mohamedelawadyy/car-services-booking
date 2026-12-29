@@ -8,11 +8,15 @@ import { badRequest, conflict, forbidden, notFound } from '../common/errors.js';
 import { addDays, localDay, toDateColumn } from '../common/time.js';
 import { type BookingStatus, Prisma } from '../generated/prisma/client.js';
 import { balanceOf, invoiceInclude } from '../invoices/balance.js';
+import { bookedOffer, viewBookedOffer, visitDiscount } from '../marketing/offers.js';
 import { notify } from '../notifications/notify.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RecallsService } from '../recalls/recalls.service.js';
+import { isActive, requireFeature } from '../settings/features.js';
 import { releaseItem, reserveParts, warehousesFor } from '../stock/stock.js';
 import { IN_CENTER, lockVehicle, vehicleInclude, VehiclesService, viewVehicle } from '../vehicles/vehicles.service.js';
+import { type InspectionInput, photosOf, viewInspection } from './inspection.js';
 import { isAgreed, itemInclude, viewItem } from './items.js';
 import { lockWorkOrder } from './lock.js';
 
@@ -21,11 +25,20 @@ export type NewItem = {
   reason: string;
   /** Repairs something that is still under warranty, so it costs nothing. */
   warrantyId?: string;
+  /** Part of a repair that the maker called the car in for, so it costs nothing. */
+  recallId?: string;
 } & (
   | { kind: 'PART'; partId: string }
   | { kind: 'SERVICE'; serviceId: string }
   | { kind: 'LABOUR'; description: string; unitPrice: number; warrantyDays: number }
 );
+
+export interface NewPhoto {
+  fileKey: string;
+  caption: string;
+  itemId?: string;
+  arrival: boolean;
+}
 
 export interface Decision {
   itemId: string;
@@ -38,7 +51,8 @@ const include = {
   attachments: { orderBy: { id: 'asc' } },
   items: { include: itemInclude, orderBy: { id: 'asc' } },
   invoice: { include: invoiceInclude },
-  booking: { include: { customer: true, branch: true, vehicle: { include: vehicleInclude } } },
+  inspection: true,
+  booking: { include: { ...bookedOffer, customer: true, branch: true, vehicle: { include: vehicleInclude } } },
 } satisfies Prisma.WorkOrderInclude;
 type Visit = Prisma.WorkOrderGetPayload<{ include: typeof include }>;
 
@@ -48,6 +62,7 @@ export class WorkOrdersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly vehicles: VehiclesService,
+    private readonly recalls: RecallsService,
   ) {}
 
   /** The car is here. Its booking becomes a work order. */
@@ -116,7 +131,7 @@ export class WorkOrdersService {
       include,
       orderBy: { arrivedAt: 'asc' },
     });
-    return rows.map((r) => this.view(access, r));
+    return Promise.all(rows.map((r) => this.view(access, r)));
   }
 
   async read(actor: StaffActor, id: string) {
@@ -163,6 +178,9 @@ export class WorkOrdersService {
       if (visit.booking.status !== 'ARRIVED') {
         throw conflict('already_started', 'The work has started');
       }
+      if (!visit.inspection && (await isActive(tx, 'check_in'))) {
+        throw conflict('inspection_first', 'Record the condition of the car first');
+      }
       await this.setStatus(tx, visit, pendingIn(visit) ? 'AWAITING_APPROVAL' : 'IN_SERVICE');
     });
   }
@@ -176,12 +194,94 @@ export class WorkOrdersService {
         await this.checkWarranty(tx, visit, input, input.warrantyId);
         data.unitPrice = new Prisma.Decimal(0);
       }
+      if (input.recallId) {
+        await this.recallOn(visit, input.recallId);
+        data.unitPrice = new Prisma.Decimal(0);
+      }
       await tx.workOrderItem.create({
-        data: { ...data, workOrderId: id, reason: input.reason, quantity: input.quantity },
+        data: {
+          ...data,
+          workOrderId: id,
+          reason: input.reason,
+          quantity: input.quantity,
+          recallId: input.recallId,
+        },
       });
       await this.setStatus(tx, visit, 'AWAITING_APPROVAL');
       // One message is enough while the customer has not answered yet.
       if (!pendingIn(visit)) await this.tell(tx, visit, 'APPROVAL_NEEDED');
+    });
+  }
+
+  /** The recall's repair is done. Removing the item opens the recall again. */
+  async fixRecall(actor: StaffActor, id: string, recallId: string) {
+    await this.change(actor, id, async (tx, visit) => {
+      if (visit.invoice) throw invoiced();
+      const recall = await this.recallOn(visit, recallId);
+      if (visit.items.some((i) => i.recallId === recallId && i.kind === 'LABOUR')) {
+        throw conflict('recall_done', 'This is already on the list');
+      }
+      await tx.workOrderItem.create({
+        data: {
+          workOrderId: id,
+          recallId,
+          kind: 'LABOUR',
+          description: recall.titleAr,
+          unitPrice: 0,
+          approval: 'INCLUDED',
+        },
+      });
+      await this.log(tx, actor, 'work_order.recall_done', id, visit.booking.branchId, { recallId });
+    });
+  }
+
+  /** The car's condition on arrival. It stays open until the customer agrees. */
+  async inspect(actor: StaffActor, id: string, input: InspectionInput) {
+    await this.change(actor, id, async (tx, visit) => {
+      await requireFeature(tx, 'check_in');
+      if (visit.inspection?.confirmedAt) throw inspectionAgreed();
+      const data = { ...input, recordedById: actor.staff.id, recordedAt: new Date() };
+      await tx.inspection.upsert({
+        where: { workOrderId: id },
+        create: { ...data, workOrderId: id },
+        update: data,
+      });
+      const { id: bookingId, number, customerId } = visit.booking;
+      await notify(tx, customerId, 'CHECK_IN', { bookingId, number }, `check-in:${id}`);
+    });
+  }
+
+  /** `recordedAt` is what was on the customer's screen. */
+  async confirmOwnInspection(customerId: string, bookingId: string, recordedAt: Date) {
+    const order = await this.prisma.workOrder.findFirst({
+      where: { bookingId, booking: { customerId } },
+    });
+    if (!order) throw notFound('Booking');
+    await this.prisma.$transaction(async (tx) => {
+      const { inspection } = await this.locked(tx, order.id);
+      if (!inspection) throw notFound('Inspection');
+      if (inspection.confirmedAt) return;
+      if (inspection.recordedAt.getTime() !== recordedAt.getTime()) {
+        throw conflict('inspection_changed', 'The center changed it meanwhile. Read it again');
+      }
+      await tx.inspection.update({
+        where: { workOrderId: order.id },
+        data: { confirmedAt: new Date() },
+      });
+    });
+  }
+
+  /** For a customer at the desk. The log keeps who wrote it down. */
+  async confirmInspectionFor(actor: StaffActor, id: string) {
+    await this.change(actor, id, async (tx, visit) => {
+      this.requireDesk(actor, visit);
+      if (!visit.inspection) throw notFound('Inspection');
+      if (visit.inspection.confirmedAt) throw inspectionAgreed();
+      await tx.inspection.update({
+        where: { workOrderId: id },
+        data: { confirmedAt: new Date(), confirmedHere: true },
+      });
+      await this.log(tx, actor, 'work_order.inspection_agreed', id, visit.booking.branchId);
     });
   }
 
@@ -287,10 +387,53 @@ export class WorkOrdersService {
   }
 
   /** What the customer sees too, such as the worn part. */
-  async addPhoto(actor: StaffActor, id: string, fileKey: string, caption: string) {
-    await this.change(actor, id, async (tx) => {
-      await tx.workOrderAttachment.create({ data: { workOrderId: id, fileKey, caption } });
+  async addPhoto(actor: StaffActor, id: string, photo: NewPhoto) {
+    await this.change(actor, id, async (tx, visit) => {
+      if (photo.itemId) {
+        await requireFeature(tx, 'item_photos');
+        if (!visit.items.some((i) => i.id === photo.itemId)) throw notFound('Item');
+      }
+      if (photo.arrival) {
+        if (!visit.inspection) {
+          throw conflict('inspection_first', 'Record the condition of the car first');
+        }
+        if (visit.inspection.confirmedAt) throw inspectionAgreed();
+        await this.touchInspection(tx, id);
+      }
+      await tx.workOrderAttachment.create({ data: { ...photo, workOrderId: id } });
     });
+  }
+
+  /** A wrong photo. What the customer agreed to stays as it was. */
+  async removePhoto(actor: StaffActor, id: string, photoId: string) {
+    await this.change(actor, id, async (tx, visit) => {
+      const photo = visit.attachments.find((a) => a.id === photoId);
+      if (!photo) throw notFound('Photo');
+      if (photo.arrival) {
+        if (visit.inspection?.confirmedAt) throw inspectionAgreed();
+        await this.touchInspection(tx, id);
+      }
+      await tx.workOrderAttachment.delete({ where: { id: photoId } });
+      await this.log(tx, actor, 'work_order.photo_removed', id, visit.booking.branchId, {
+        caption: photo.caption,
+      });
+    });
+  }
+
+  private touchInspection(tx: Db, workOrderId: string) {
+    return tx.inspection.update({ where: { workOrderId }, data: { recordedAt: new Date() } });
+  }
+
+  /** Open on this car, or being repaired in this very visit. */
+  private async recallOn({ booking, items }: Visit, recallId: string) {
+    const open = (await this.recalls.openFor([booking.vehicle])).get(booking.vehicleId);
+    const recall =
+      open?.find((r) => r.id === recallId) ??
+      (items.some((i) => i.recallId === recallId)
+        ? await this.prisma.recall.findUnique({ where: { id: recallId } })
+        : null);
+    if (!recall) throw conflict('recall_not_open', 'This recall is not open on this car');
+    return recall;
   }
 
   async photoKey(actor: StaffActor, id: string, photoId: string): Promise<string> {
@@ -460,11 +603,13 @@ export class WorkOrdersService {
     });
   }
 
-  private view(access: StaffAccess, visit: Visit) {
+  private async view(access: StaffAccess, visit: Visit) {
     const { booking, invoice } = visit;
     const seesCost = access.has('stock.view_cost', booking.branchId);
     const seesCustomer = access.has('customers.view', booking.branchId);
     const { engines: _, ...vehicle } = viewVehicle(booking.vehicle);
+    const photos = photosOf(visit.attachments);
+    const discount = visitDiscount(booking, visit.items);
     return {
       id: visit.id,
       bookingId: booking.id,
@@ -488,6 +633,8 @@ export class WorkOrdersService {
         : null,
       items: visit.items.map((item) => ({
         ...viewItem(item),
+        photos: photos.of(item.id),
+        recallId: item.recallId,
         partId: item.partId,
         reserved: item.reserved,
         issued: item.issued,
@@ -496,8 +643,13 @@ export class WorkOrdersService {
       total: visit.items
         .filter(isAgreed)
         .reduce((sum, i) => sum.add(i.unitPrice.mul(i.quantity)), new Prisma.Decimal(0))
+        .sub(discount)
         .toNumber(),
-      photos: visit.attachments.map(({ id, caption }) => ({ id, caption })),
+      /** From a campaign. The invoice takes it off by itself. */
+      offer: viewBookedOffer(booking, discount),
+      photos: photos.visit,
+      inspection: viewInspection(visit.inspection, visit.attachments),
+      recalls: (await this.recalls.openFor([booking.vehicle])).get(booking.vehicleId) ?? [],
       invoice: invoice && {
         id: invoice.id,
         number: invoice.number,
@@ -511,6 +663,9 @@ const keyOf = (photo: { fileKey: string } | null | undefined): string => {
   if (!photo) throw notFound('Photo');
   return photo.fileKey;
 };
+
+const inspectionAgreed = () =>
+  conflict('inspection_agreed', 'The customer agreed to it, so it stays as it is');
 
 const invoiced = () => conflict('invoiced', 'The invoice is out. Use a credit note');
 

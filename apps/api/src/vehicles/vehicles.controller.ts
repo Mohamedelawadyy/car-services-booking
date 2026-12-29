@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import {
   CurrentCustomer,
@@ -30,6 +30,8 @@ const engineChangeSchema = z.strictObject({
   odometer,
   fittedAt: z.iso.date().transform((day) => new Date(`${day}T00:00:00Z`)),
 });
+const day = z.iso.date().nullable();
+const documentsSchema = z.strictObject({ licenceEndsOn: day, insuranceEndsOn: day });
 const transferSchema = z.strictObject({ customerId: z.uuid() });
 
 @Controller('me/vehicles')
@@ -66,6 +68,15 @@ export class MyVehiclesController {
     @Body({ schema: changesSchema }) body: z.output<typeof changesSchema>,
   ) {
     return this.vehicles.updateOwn(customer.id, vehicleId, body);
+  }
+
+  @Put(':id/documents')
+  setDocuments(
+    @CurrentCustomer() { customer }: CustomerActor,
+    @Param('id', id) vehicleId: string,
+    @Body({ schema: documentsSchema }) body: z.output<typeof documentsSchema>,
+  ) {
+    return this.vehicles.setDocuments(vehicleId, body, customer.id);
   }
 
   @Delete(':id')
@@ -115,6 +126,15 @@ export class VehiclesController {
     @Body({ schema: changesSchema }) body: z.output<typeof changesSchema>,
   ) {
     return this.vehicles.correct(actor, vehicleId, body);
+  }
+
+  @Put(':id/documents')
+  @StaffOnly('bookings.manage')
+  setDocuments(
+    @Param('id', id) vehicleId: string,
+    @Body({ schema: documentsSchema }) body: z.output<typeof documentsSchema>,
+  ) {
+    return this.vehicles.setDocuments(vehicleId, body);
   }
 
   @Post(':id/engine')

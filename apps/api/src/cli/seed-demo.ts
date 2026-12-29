@@ -5,6 +5,7 @@ import type { PrismaClient } from '../generated/prisma/client.js';
 import { ChannelStore } from '../otp/channel-store.js';
 import { createPrisma } from '../prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { FEATURES } from '../settings/features.js';
 import { hashPassword } from '../staff/passwords.js';
 import { seedVisits } from './demo-visits.js';
 import { provision, readBrand } from './setup.js';
@@ -54,6 +55,8 @@ try {
 
 async function seed(db: PrismaClient): Promise<void> {
   const passwordHash = await hashPassword(PASSWORD);
+  // A real center starts with all of these off. The demo shows them.
+  await db.businessSettings.update({ where: { id: 1 }, data: { features: [...FEATURES] } });
   await db.staff.updateMany({ data: { passwordHash, mustChangePassword: false } });
 
   // Saturday to Thursday. Friday is off.
@@ -117,6 +120,7 @@ async function seed(db: PrismaClient): Promise<void> {
     ['حسن علي', 'store@example.com', 'storekeeper', october.id],
     ['نهى أحمد', 'accounts@example.com', 'accountant', null],
     ['يوسف كمال', 'support@example.com', 'customer_service', null],
+    ['ليلى حسام', 'marketing@example.com', 'marketing', null],
   ] as const;
   for (const [name, email, key, branchId] of people) {
     const { id: roleId } = await db.role.findUniqueOrThrow({ where: { key } });

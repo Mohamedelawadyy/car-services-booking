@@ -39,8 +39,11 @@ const ownSchema = z.strictObject({
   serviceIds,
   startsAt,
   expectedTotal: z.number().min(0),
+  offerId: z.uuid().optional(),
 });
-const staffSchema = ownSchema.omit({ expectedTotal: true }).extend({ customerId: z.uuid() });
+const staffSchema = ownSchema
+  .omit({ expectedTotal: true, offerId: true })
+ .extend({ customerId: z.uuid() });
 const moveSchema = z.strictObject({ startsAt });
 const dayQuery = { schema: z.object({ branchId: z.uuid(), day: daySchema }) };
 

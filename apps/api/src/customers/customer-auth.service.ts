@@ -244,4 +244,6 @@ export const viewCustomer = (customer: Customer) => ({
   email: customer.email,
   emailVerified: customer.emailVerifiedAt !== null,
   language: customer.language,
+  /** Agreed to get offers. */
+  marketing: customer.marketingAt !== null,
 });

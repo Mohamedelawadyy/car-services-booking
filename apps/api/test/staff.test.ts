@@ -177,10 +177,10 @@ describe('roles', () => {
       .expect(400);
   });
 
-  it('starts every buyer with seven roles, and locks the general manager', async () => {
+  it('starts every buyer with eight roles, and locks the general manager', async () => {
     const { body } = await gm.get('/roles').expect(200);
     const shipped = body.roles.filter((r: { key: string | null }) => r.key);
-    expect(shipped).toHaveLength(7);
+    expect(shipped).toHaveLength(8);
     const manager = shipped.find((r: { key: string }) => r.key === 'general_manager');
     expect(manager.permissions).toEqual(body.permissions);
     const role = { nameAr: 'مدير', nameEn: 'Manager', permissions: [] };

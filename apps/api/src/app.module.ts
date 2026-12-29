@@ -51,6 +51,15 @@ import { PartsController, StockController, SuppliersController } from './stock/s
 import { StockService } from './stock/stock.service.js';
 import { MyTicketsController, TicketsController } from './tickets/tickets.controller.js';
 import { TicketsService } from './tickets/tickets.service.js';
+import { ProfitController } from './reports/profit.controller.js';
+import {
+  AudienceController,
+  CampaignsController,
+  MyOffersController,
+} from './marketing/campaigns.controller.js';
+import { CampaignsService } from './marketing/campaigns.service.js';
+import { RecallsController } from './recalls/recalls.controller.js';
+import { RecallsService } from './recalls/recalls.service.js';
 import { DueService } from './vehicles/due.service.js';
 import { HistoryService } from './vehicles/history.service.js';
 import { MyVehiclesController, VehiclesController } from './vehicles/vehicles.controller.js';
@@ -103,6 +112,11 @@ export class AppModule {
         TicketsController,
         NotificationsController,
         ReportsController,
+        ProfitController,
+        AudienceController,
+        CampaignsController,
+        MyOffersController,
+        RecallsController,
         ArrivalController,
         WorkOrdersController,
         MyInvoicesController,
@@ -144,6 +158,8 @@ export class AppModule {
         FilesService,
         TicketsService,
         DueService,
+        RecallsService,
+        CampaignsService,
         JobsService,
         WorkOrdersService,
         InvoicesService,

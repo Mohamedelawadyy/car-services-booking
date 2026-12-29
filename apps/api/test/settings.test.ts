@@ -47,6 +47,7 @@ describe('the confirmation method', () => {
       brandId: 'nova',
       nameAr: 'نوفا سيرفس',
       nameEn: 'Nova Service',
+      features: [],
       currency: 'EGP',
       signIn: { primary: 'WHATSAPP', fallback: null, codeLength: 6 },
     });

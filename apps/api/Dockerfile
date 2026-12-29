@@ -16,6 +16,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+COPY assets ./assets
 RUN mkdir /files && chown node:node /files
 ENV FILES_DIR=/files
 VOLUME /files

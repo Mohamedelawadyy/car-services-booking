@@ -5,6 +5,8 @@ import { badRequest, conflict, notFound } from '../common/errors.js';
 import type { Prisma, Vehicle } from '../generated/prisma/client.js';
 import { type Db, isUniqueViolation } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { fromDateColumn, toDateColumn } from '../common/time.js';
+import { RecallsService } from '../recalls/recalls.service.js';
 import { DueService } from './due.service.js';
 
 export interface VehicleInput {
@@ -14,6 +16,11 @@ export interface VehicleInput {
   chassisNumber: string;
   engineNumber: string;
   odometer: number;
+}
+
+export interface Documents {
+  licenceEndsOn: string | null;
+  insuranceEndsOn: string | null;
 }
 
 const MAX_CARS = 10;
@@ -48,6 +55,7 @@ export class VehiclesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly due: DueService,
+    private readonly recalls: RecallsService,
   ) {}
 
   async listOwned(customerId: string) {
@@ -57,7 +65,29 @@ export class VehiclesService {
       orderBy: { createdAt: 'asc' },
     });
     const due = await this.due.forCars(rows);
-    return rows.map((r) => ({ ...viewVehicle(r), due: due.get(r.id) ?? [] }));
+    const recalls = await this.recalls.openFor(rows);
+    return rows.map((r) => ({
+      ...viewVehicle(r),
+      due: due.get(r.id) ?? [],
+      recalls: recalls.get(r.id) ?? [],
+    }));
+  }
+
+  /** The last days of the car's papers, by the owner or, without one, by the reception. */
+  async setDocuments(id: string, documents: Documents, customerId?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      if (customerId) await this.owned(tx, customerId, id);
+      else await this.locked(tx, id);
+      const column = (day: string | null) => (day === null ? null : toDateColumn(day));
+      await tx.vehicle.update({
+        where: { id },
+        data: {
+          licenceEndsOn: column(documents.licenceEndsOn),
+          insuranceEndsOn: column(documents.insuranceEndsOn),
+        },
+      });
+      return this.read(tx, id);
+    });
   }
 
   /** By the customer, or by the reception for someone on the phone. */
@@ -380,7 +410,12 @@ export class VehiclesService {
     return vehicle;
   }
 
+  /** The papers are the owner's, so their dates go with them. */
   private async endOwnership(tx: Db, vehicleId: string) {
+    await tx.vehicle.update({
+      where: { id: vehicleId },
+      data: { licenceEndsOn: null, insuranceEndsOn: null },
+    });
     await tx.vehicleOwner.updateMany({
       where: { vehicleId, to: null },
       data: { to: new Date() },
@@ -421,6 +456,8 @@ export const viewVehicle = (vehicle: VehicleWithEngines) => ({
   odometer: vehicle.odometer,
   /** The center matched the numbers against the car. */
   verified: vehicle.identityVerifiedAt !== null,
+  licenceEndsOn: vehicle.licenceEndsOn && fromDateColumn(vehicle.licenceEndsOn),
+  insuranceEndsOn: vehicle.insuranceEndsOn && fromDateColumn(vehicle.insuranceEndsOn),
   engines: vehicle.engines.map((e) => ({
     number: e.engine.number,
     fittedAt: e.fittedAt,

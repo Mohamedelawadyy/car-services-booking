@@ -27,6 +27,10 @@ model BusinessSettings {
   taxLinkEnabled   Boolean  @default(false) @map("tax_link_enabled")
   /// A complaint without an answer for this long goes to the branch manager.
   ticketReplyHours Int      @default(24) @map("ticket_reply_hours")
+  /// The optional parts that this center switched on: see features.ts.
+  features         String[] @default([])
+  /// Days until the app reminds a customer of work they turned down.
+  followUpDays     Int      @default(30) @map("follow_up_days")
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("business_settings")
@@ -96,6 +100,8 @@ model Customer {
   email           String?
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
   language        Language  @default(AR)
+  /// When they agreed to get offers. Empty means they get none.
+  marketingAt     DateTime? @map("marketing_at") @db.Timestamptz(3)
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -108,6 +114,8 @@ model Customer {
   ratings       Rating[]
   notifications Notification[]
   otpRequests   OtpRequest[]
+  calls         CustomerCall[]
+  campaigns     CampaignRecipient[]
 
   @@index([phone])
   @@index([email])
@@ -131,6 +139,7 @@ model CarModel {
   prices   ServicePrice[]
   rules    MaintenanceRule[]
   parts    PartFitment[]
+  recalls  RecallModel[]
 
   @@unique([make, name, yearFrom])
   @@map("car_models")
@@ -146,6 +155,9 @@ model Vehicle {
   odometer           Int       @default(0)
   /// Set when the reception matched the numbers against the car itself.
   identityVerifiedAt DateTime? @map("identity_verified_at") @db.Timestamptz(3)
+  /// The papers' last days, typed by the owner or the reception.
+  licenceEndsOn      DateTime? @map("licence_ends_on") @db.Date
+  insuranceEndsOn    DateTime? @map("insurance_ends_on") @db.Date
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -230,10 +242,12 @@ model Service {
   warrantyDays    Int         @default(0) @map("warranty_days")
   visible         Boolean     @default(true)
 
-  prices   ServicePrice[]
-  rules    MaintenanceRule[]
-  bookings BookingService[]
-  items    WorkOrderItem[]
+  prices    ServicePrice[]
+  rules     MaintenanceRule[]
+  bookings  BookingService[]
+  items     WorkOrderItem[]
+  campaigns Campaign[]
+  recalls   Recall[]
 
   @@map("services")
 }
@@ -296,6 +310,9 @@ model Staff {
   tickets        Ticket[]
   ticketMessages TicketMessage[]
   auditLogs      AuditLog[]
+  inspections    Inspection[]
+  calls          CustomerCall[]
+  campaigns      Campaign[]
 
   @@map("staff")
 }
@@ -447,14 +464,18 @@ model Booking {
   /// Copied when booking, so later price changes do not touch it.
   expectedTotal Decimal       @map("expected_total") @db.Decimal(12, 2)
   madeByStaff   Boolean       @default(false) @map("made_by_staff")
+  /// The offer that was used, and what it took off the price.
+  offerId       String?       @map("offer_id") @db.Uuid
+  offerDiscount Decimal       @default(0) @map("offer_discount") @db.Decimal(12, 2)
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  customer  Customer         @relation(fields: [customerId], references: [id])
-  vehicle   Vehicle          @relation(fields: [vehicleId], references: [id])
-  branch    Branch           @relation(fields: [branchId], references: [id])
+  customer  Customer           @relation(fields: [customerId], references: [id])
+  vehicle   Vehicle            @relation(fields: [vehicleId], references: [id])
+  branch    Branch             @relation(fields: [branchId], references: [id])
   services  BookingService[]
   workOrder WorkOrder?
+  offer     CampaignRecipient? @relation(fields: [offerId], references: [id], onDelete: Restrict)
 
   @@index([branchId, startsAt])
   @@index([customerId, startsAt])
@@ -497,6 +518,7 @@ model WorkOrder {
   invoice        Invoice?
   rating         Rating?
   tickets        Ticket[]
+  inspection     Inspection?
 
   @@index([technicianId])
   @@map("work_orders")
@@ -534,31 +556,63 @@ model WorkOrderItem {
   /// Parts only: how many wait in the warehouse, and how many the technician got.
   reserved     Int            @default(0)
   issued       Int            @default(0)
+  /// Done for free because the maker called the car in.
+  recallId     String?        @map("recall_id") @db.Uuid
   /// What one piece cost the center when it was issued.
   unitCost     Decimal?       @map("unit_cost") @db.Decimal(12, 2)
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  workOrder   WorkOrder    @relation(fields: [workOrderId], references: [id])
-  service     Service?     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  part        Part?        @relation(fields: [partId], references: [id], onDelete: Restrict)
-  warehouse   Warehouse?   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  workOrder   WorkOrder             @relation(fields: [workOrderId], references: [id])
+  service     Service?              @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  part        Part?                 @relation(fields: [partId], references: [id], onDelete: Restrict)
+  warehouse   Warehouse?            @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   invoiceItem InvoiceItem?
   warranty    Warranty?
+  recall      Recall?               @relation(fields: [recallId], references: [id], onDelete: Restrict)
+  photos      WorkOrderAttachment[]
 
   @@index([workOrderId])
+  @@index([recallId])
   @@map("work_order_items")
+}
+
+/// What the car looked like when it came in, before anyone touched it.
+model Inspection {
+  workOrderId   String    @id @map("work_order_id") @db.Uuid
+  /// In eighths of a tank.
+  fuel          Int
+  /// A list of { place, note }: see inspection.ts.
+  damages       Json      @default("[]")
+  belongings    String    @default("")
+  recordedById  String    @map("recorded_by_id") @db.Uuid
+  /// Changes with every edit and photo, so nobody agrees to what they did not see.
+  recordedAt    DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  confirmedAt   DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  /// The customer agreed at the desk instead of in the app.
+  confirmedHere Boolean   @default(false) @map("confirmed_here")
+
+  workOrder  WorkOrder @relation(fields: [workOrderId], references: [id])
+  recordedBy Staff     @relation(fields: [recordedById], references: [id])
+
+  @@map("inspections")
 }
 
 model WorkOrderAttachment {
   id          String   @id @default(uuid(7)) @db.Uuid
   workOrderId String   @map("work_order_id") @db.Uuid
+  /// The extra work that the photo shows the need for.
+  itemId      String?  @map("item_id") @db.Uuid
+  /// Belongs to the inspection on arrival.
+  arrival     Boolean  @default(false)
   fileKey     String   @map("file_key")
   caption     String   @default("")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  workOrder WorkOrder @relation(fields: [workOrderId], references: [id])
+  workOrder WorkOrder      @relation(fields: [workOrderId], references: [id])
+  item      WorkOrderItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
 
   @@index([workOrderId])
+  @@index([itemId])
   @@map("work_order_attachments")
 }
 
@@ -887,6 +941,125 @@ model Rating {
   @@map("ratings")
 }
 
+// ----------------------------------------------------- Reaching customers
+
+enum CallOutcome {
+  WILL_BOOK
+  NO_ANSWER
+  NOT_INTERESTED
+  WRONG_NUMBER
+  OTHER
+}
+
+/// Someone from the center called, so nobody calls again the next day.
+model CustomerCall {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  customerId String      @map("customer_id") @db.Uuid
+  staffId    String      @map("staff_id") @db.Uuid
+  outcome    CallOutcome
+  note       String      @default("")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+
+  @@index([customerId, createdAt])
+  @@map("customer_calls")
+}
+
+enum CampaignStatus {
+  DRAFT
+  /// Goes on by itself to everyone who comes to match.
+  RUNNING
+  /// Sent once, or stopped.
+  ENDED
+}
+
+model Campaign {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  name         String
+  /// Who gets it: see audience.ts.
+  audience     Json
+  titleAr      String         @map("title_ar")
+  titleEn      String         @map("title_en")
+  bodyAr       String         @map("body_ar")
+  bodyEn       String         @map("body_en")
+  /// What the message suggests to book, and what the offer covers.
+  serviceId    String?        @map("service_id") @db.Uuid
+  /// Empty for a message without an offer.
+  offerPercent Int?           @map("offer_percent")
+  offerDays    Int            @default(14) @map("offer_days")
+  repeats      Boolean        @default(false)
+  /// The same person gets a repeating message again only after this long.
+  repeatDays   Int            @default(180) @map("repeat_days")
+  /// Leaves out whoever got any campaign this recently.
+  quietDays    Int            @default(7) @map("quiet_days")
+  status       CampaignStatus @default(DRAFT)
+  createdById  String         @map("created_by_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt    DateTime?      @map("started_at") @db.Timestamptz(3)
+  endedAt      DateTime?      @map("ended_at") @db.Timestamptz(3)
+
+  service    Service?            @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  createdBy  Staff               @relation(fields: [createdById], references: [id])
+  recipients CampaignRecipient[]
+
+  @@map("campaigns")
+}
+
+/// One message to one customer. With an offer, it is also their voucher.
+model CampaignRecipient {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  campaignId     String    @map("campaign_id") @db.Uuid
+  customerId     String    @map("customer_id") @db.Uuid
+  notificationId String?   @unique @map("notification_id") @db.Uuid
+  sentAt         DateTime  @default(now()) @map("sent_at") @db.Timestamptz(3)
+  offerEndsAt    DateTime? @map("offer_ends_at") @db.Timestamptz(3)
+
+  campaign     Campaign      @relation(fields: [campaignId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  notification Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  bookings     Booking[]
+
+  @@index([campaignId, customerId])
+  @@index([customerId, sentAt])
+  @@map("campaign_recipients")
+}
+
+/// The maker asks for these cars to come in. The repair is free.
+model Recall {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  titleAr        String   @map("title_ar")
+  titleEn        String   @map("title_en")
+  bodyAr         String   @map("body_ar")
+  bodyEn         String   @map("body_en")
+  yearFrom       Int?     @map("year_from")
+  yearTo         Int?     @map("year_to")
+  /// When the maker listed the cars one by one. Empty means all of the models.
+  chassisNumbers String[] @default([]) @map("chassis_numbers")
+  /// A free service, so the customer can book it in the app.
+  serviceId      String?  @map("service_id") @db.Uuid
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  service Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  models  RecallModel[]
+  items   WorkOrderItem[]
+
+  @@map("recalls")
+}
+
+model RecallModel {
+  recallId String @map("recall_id") @db.Uuid
+  modelId  String @map("model_id") @db.Uuid
+
+  recall Recall   @relation(fields: [recallId], references: [id], onDelete: Cascade)
+  model  CarModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@id([recallId, modelId])
+  @@map("recall_models")
+}
+
 // ---------------------------------------------------- Notifications and log
 
 model Notification {
@@ -901,7 +1074,8 @@ model Notification {
   readAt     DateTime? @map("read_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  customer Customer @relation(fields: [customerId], references: [id])
+  customer  Customer           @relation(fields: [customerId], references: [id])
+  recipient CampaignRecipient?
 
   @@index([customerId, createdAt])
   @@map("notifications")

@@ -6,10 +6,12 @@ import { priceFor } from '../catalog/prices.js';
 import { badRequest, conflict, notFound } from '../common/errors.js';
 import { addDays, addMinutes, atLocal, localDay, toDateColumn, weekdayOf } from '../common/time.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { bookedOffer, discountOf, findOffers, type Offer, viewBookedOffer, visitDiscount } from '../marketing/offers.js';
 import { notify } from '../notifications/notify.js';
 import type { Db } from '../prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockVehicle, OPEN, vehicleInclude, viewVehicle } from '../vehicles/vehicles.service.js';
+import { photosOf, viewInspection } from '../work-orders/inspection.js';
 import { isAgreed, itemInclude, viewItem } from '../work-orders/items.js';
 import { daySlots, type Slot, type Span, spanFrom } from './slots.js';
 
@@ -28,6 +30,8 @@ export interface NewBooking {
   branchId: string;
   serviceIds: string[];
   startsAt: Date;
+  /** From `me/offers`. The reception gets the customer's best one by itself. */
+  offerId?: string;
   /** What the customer was shown. A price that changed meanwhile is refused. */
   expectedTotal?: number;
 }
@@ -42,8 +46,15 @@ const include = {
   branch: true,
   vehicle: { include: vehicleInclude },
   services: { include: { service: true } },
+  ...bookedOffer,
   workOrder: {
-    include: { items: { include: itemInclude, orderBy: { id: 'asc' } }, invoice: true, attachments: true, rating: true },
+    include: {
+      items: { include: itemInclude, orderBy: { id: 'asc' } },
+      invoice: true,
+      attachments: { orderBy: { id: 'asc' } },
+      inspection: true,
+      rating: true,
+    },
   },
 } satisfies Prisma.BookingInclude;
 const staffInclude = { ...include, customer: true } satisfies Prisma.BookingInclude;
@@ -83,7 +94,11 @@ export class BookingsService {
         if (!price) throw badRequest('unknown_service', 'This service is not available');
         return { serviceId: service.id, price, durationMinutes: service.durationMinutes };
       });
-      const expectedTotal = lines.reduce((sum, l) => sum.add(l.price), new Prisma.Decimal(0));
+      const offer = await this.offerFor(tx, input, by, lines);
+      const offerDiscount = offer ? discountOf(offer, lines) : new Prisma.Decimal(0);
+      const expectedTotal = lines
+        .reduce((sum, l) => sum.add(l.price), new Prisma.Decimal(0))
+        .sub(offerDiscount);
       if (input.expectedTotal !== undefined && !expectedTotal.equals(input.expectedTotal)) {
         throw conflict('price_changed', 'The price has changed. Show it again');
       }
@@ -102,6 +117,8 @@ export class BookingsService {
           branchId,
           ...span,
           expectedTotal,
+          offerId: offer?.id,
+          offerDiscount,
           madeByStaff: by === 'staff',
           services: { create: lines },
         },
@@ -202,6 +219,26 @@ export class BookingsService {
     const booking = await this.prisma.booking.findUnique({ where: { id }, include: staffInclude });
     if (!booking) throw notFound('Booking');
     return viewForStaff(booking);
+  }
+
+  private async offerFor(
+    tx: Db,
+    { customerId, offerId }: NewBooking,
+    by: BookedBy,
+    lines: { serviceId: string; price: Prisma.Decimal }[],
+  ): Promise<Offer | undefined> {
+    if (by === 'customer' && !offerId) return undefined;
+    // Two bookings at once must not both use it.
+    await tx.$queryRaw`SELECT id FROM customers WHERE id = ${customerId}::uuid FOR NO KEY UPDATE`;
+    const offers = (await findOffers(tx, customerId)).filter((o) =>
+      discountOf(o, lines).greaterThan(0),
+    );
+    if (by === 'customer') {
+      const offer = offers.find((o) => o.id === offerId);
+      if (!offer) throw conflict('offer_gone', 'This offer is over or was used');
+      return offer;
+    }
+    return offers.sort((a, b) => discountOf(b, lines).comparedTo(discountOf(a, lines)))[0];
   }
 
   /** Checks a time while holding the branch's lock, and answers with its end. */
@@ -342,14 +379,18 @@ const earliest = (by: BookedBy): Date =>
 const viewBooking = (booking: Prisma.BookingGetPayload<{ include: typeof include }>) => {
   const { engines: _, ...vehicle } = viewVehicle(booking.vehicle);
   const order = booking.workOrder;
-  const items = order?.items.map(viewItem) ?? [];
+  const photos = photosOf(order?.attachments ?? []);
+  const items = order?.items.map((i) => ({ ...viewItem(i), photos: photos.of(i.id) })) ?? [];
+  const discount = order ? visitDiscount(booking, order.items) : booking.offerDiscount;
   return {
     id: booking.id,
     number: booking.number,
     status: booking.status,
     startsAt: booking.startsAt,
     endsAt: booking.endsAt,
+    /** After the offer. */
     expectedTotal: booking.expectedTotal.toNumber(),
+    offer: viewBookedOffer(booking, discount),
     /** Whether the customer may still move or cancel it. */
     canChange: booking.status === 'CONFIRMED' && booking.startsAt > new Date(),
     branch: {
@@ -372,13 +413,15 @@ const viewBooking = (booking: Prisma.BookingGetPayload<{ include: typeof include
       arrivedAt: order.arrivedAt,
       deliveredAt: order.deliveredAt,
       items,
-      /** Only what was agreed on. */
+      /** Only what was agreed on, after the offer. */
       total: items
         .filter(isAgreed)
         .reduce((sum, i) => sum.add(i.total), new Prisma.Decimal(0))
+        .sub(discount)
         .toNumber(),
       invoiceId: order.invoice?.id ?? null,
-      photos: order.attachments.map(({ id, caption }) => ({ id, caption })),
+      photos: photos.visit,
+      inspection: viewInspection(order.inspection, order.attachments),
       stars: order.rating?.stars ?? null,
     },
   };

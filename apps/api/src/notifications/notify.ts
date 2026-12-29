@@ -11,6 +11,25 @@ interface Kinds {
   BOOKING_TOMORROW: { bookingId: string; number: number; startsAt: string };
   INVOICE_ISSUED: { invoiceId: string; number: string };
   TICKET_REPLY: { ticketId: string; number: number };
+  CHECK_IN: { bookingId: string; number: number };
+  DECLINED_WORK: { bookingId: string; plate: string; itemsAr: string; itemsEn: string };
+  /** The center wrote the text itself. */
+  CAMPAIGN: {
+    titleAr: string;
+    titleEn: string;
+    bodyAr: string;
+    bodyEn: string;
+    serviceId: string | null;
+    offerPercent: number | null;
+    offerEndsAt: string | null;
+  };
+  RECALL: { vehicleId: string; plate: string; titleAr: string; titleEn: string };
+  DOCUMENT_ENDS: {
+    vehicleId: string;
+    plate: string;
+    document: 'LICENCE' | 'INSURANCE';
+    endsOn: string;
+  };
   SERVICE_DUE: { vehicleId: string; plate: string; serviceAr: string; serviceEn: string };
 }
 

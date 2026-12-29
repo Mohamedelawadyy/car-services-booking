@@ -9,6 +9,10 @@ export const PERMISSIONS = [
   'work_orders.view',
   'work_orders.update',
   'customers.view',
+  /** Lists of customers to call, and what they said. */
+  'customers.follow_up',
+  /** Messages and offers to many customers, and recalls. In every branch only. */
+  'campaigns.manage',
   /** Correct a chassis or engine number, change an engine, move a car. */
   'vehicles.change_identity',
   'stock.view',
@@ -128,6 +132,13 @@ export const DEFAULT_ROLES: DefaultRole[] = [
       'invoices.view',
       'tickets.open',
       'tickets.reply',
+      'customers.follow_up',
     ],
+  },
+  {
+    key: 'marketing',
+    nameAr: 'تسويق',
+    nameEn: 'Marketing',
+    permissions: ['customers.view', 'customers.follow_up', 'campaigns.manage'],
   },
 ];

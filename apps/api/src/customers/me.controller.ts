@@ -13,6 +13,8 @@ import { CustomerAuthService, viewCustomer } from './customer-auth.service.js';
 const updateSchema = z.strictObject({
   name: nameSchema.optional(),
   language: z.enum(Language).optional(),
+  /** Agrees to offers, or stops them. */
+  marketing: z.boolean().optional(),
 });
 const contactSchema = z.strictObject({
   method: z.enum(OtpMethod),
@@ -36,8 +38,15 @@ export class MeController {
   @Patch()
   async update(
     @CurrentCustomer() { customer }: CustomerActor,
-    @Body({ schema: updateSchema }) data: z.output<typeof updateSchema>,
+    @Body({ schema: updateSchema }) { marketing, ...details }: z.output<typeof updateSchema>,
   ) {
+    const data = {
+      ...details,
+      // The first time they agreed is what counts.
+      ...(marketing === undefined || marketing === (customer.marketingAt !== null)
+        ? {}
+        : { marketingAt: marketing ? new Date() : null }),
+    };
     return viewCustomer(await this.prisma.customer.update({ where: { id: customer.id }, data }));
   }
 
@@ -91,6 +100,7 @@ export class MeController {
           phoneVerifiedAt: null,
           email: null,
           emailVerifiedAt: null,
+          marketingAt: null,
           deletedAt: now,
         },
       });

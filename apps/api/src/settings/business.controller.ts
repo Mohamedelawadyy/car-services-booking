@@ -6,6 +6,7 @@ import { nameSchema } from '../common/contacts.js';
 import type { BusinessSettings } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CODE_LENGTH } from '../otp/otp.service.js';
+import { activeFeatures, FEATURES } from './features.js';
 
 const updateSchema = z.strictObject({
   nameAr: nameSchema.optional(),
@@ -14,6 +15,11 @@ const updateSchema = z.strictObject({
   vatRate: z.number().min(0).max(100).multipleOf(0.01).optional(),
   taxNumber: z.string().trim().max(50).nullish(),
   ticketReplyHours: z.number().int().min(1).max(720).optional(),
+  features: z
+    .array(z.enum(FEATURES))
+    .transform((list) => [...new Set(list)])
+    .optional(),
+  followUpDays: z.number().int().min(1).max(365).optional(),
 });
 
 /** Colors, logo and layout are in the app's brand file, not here. */
@@ -57,6 +63,8 @@ const view = (settings: BusinessSettings) => ({
   vatRate: settings.vatRate.toNumber(),
   taxNumber: settings.taxNumber,
   ticketReplyHours: settings.ticketReplyHours,
+  features: settings.features,
+  followUpDays: settings.followUpDays,
 });
 
 /** What the customer app needs before anyone signs in. */
@@ -66,15 +74,17 @@ export class PublicConfigController {
 
   @Get()
   async read() {
-    const [business, otp] = await Promise.all([
+    const [business, otp, features] = await Promise.all([
       this.prisma.businessSettings.findUniqueOrThrow({ where: { id: 1 } }),
       this.prisma.otpSettings.findUnique({ where: { id: 1 } }),
+      activeFeatures(this.prisma),
     ]);
     return {
       brandId: business.brandId,
       nameAr: business.nameAr,
       nameEn: business.nameEn,
       currency: business.currency,
+      features,
       signIn: {
         primary: otp?.primary ?? null,
         fallback: otp?.fallback ?? null,
