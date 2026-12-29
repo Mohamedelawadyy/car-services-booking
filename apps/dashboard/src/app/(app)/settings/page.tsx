@@ -47,6 +47,8 @@ function BusinessSettings() {
                   vatRate: fields.number('rate'),
                   taxNumber: fields.text('taxNumber') || null,
                   ticketReplyHours: fields.number('hours'),
+                  remindBeforeKm: fields.number('remindKm'),
+                  remindBeforeDays: fields.number('remindDays'),
                 }),
                 { revalidate: false },
               );
@@ -93,6 +95,20 @@ function BusinessSettings() {
                 label="نرد على الشكوى خلال كام ساعة"
                 name="hours"
                 defaultValue={b.ticketReplyHours}
+                required
+              />
+            </div>
+            <div className="row">
+              <NumberField
+                label="نفكر العميل بالصيانة قبلها بكام كم"
+                name="remindKm"
+                defaultValue={b.remindBeforeKm}
+                required
+              />
+              <NumberField
+                label="أو قبلها بكام يوم"
+                name="remindDays"
+                defaultValue={b.remindBeforeDays}
                 required
               />
             </div>

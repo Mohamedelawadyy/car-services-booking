@@ -372,7 +372,9 @@ export function Tabs<T extends string>({
 export const Facts = ({ of }: { of: [string, ReactNode][] }) => (
   <dl className="kv">
     {of
-      .filter(([, value]) => value !== null && value !== undefined && value !== '')
+      .filter(
+        ([, value]) => value !== null && value !== undefined && value !== false && value !== '',
+      )
       .map(([name, value]) => (
         <Fact key={name} name={name} value={value} />
       ))}

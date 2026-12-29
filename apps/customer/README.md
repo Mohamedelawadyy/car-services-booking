@@ -48,5 +48,5 @@ Screens never hardcode a brand's name, color or logo. The code delivery method
 - SMS codes: Firebase needs a project for each buyer. Until then the app offers
   the center's other methods, and skips SMS
 - iOS schemes per brand
-- Invoices as files, push notifications
+- Push notifications: messages show inside the app only
 - Release signing

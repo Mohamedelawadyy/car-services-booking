@@ -36,6 +36,7 @@ export class DueService {
       const known = last.get(key);
       if (!known || visit.day > known.day) last.set(key, visit);
     }
+    const ahead = await db.businessSettings.findUniqueOrThrow({ where: { id: 1 } });
     const now = today();
     return new Map(
       cars.map((car) => {
@@ -44,7 +45,8 @@ export class DueService {
             service.rules.find((r) => r.modelId === car.modelId) ??
             service.rules.find((r) => r.modelId === null);
           if (!rule) return [];
-          const due = dueFor(rule, last.get(`${car.id}:${service.id}`) ?? null, car.odometer, now);
+          const visit = last.get(`${car.id}:${service.id}`) ?? null;
+          const due = dueFor(rule, visit, car.odometer, now, ahead);
           return [
             { serviceId: service.id, nameAr: service.nameAr, nameEn: service.nameEn, ...due },
           ];

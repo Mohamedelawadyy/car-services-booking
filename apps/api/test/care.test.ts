@@ -204,18 +204,22 @@ describe('reminders', () => {
   it('count the distance or the months, whichever comes first', () => {
     const rule = { everyKm: 10_000, everyMonths: 6 };
     const last = { day: '2026-06-30', odometer: 20_000 };
-    expect(dueFor(rule, last, 21_000, '2026-07-10')).toEqual({
+    const ahead = { remindBeforeKm: 500, remindBeforeDays: 14 };
+    expect(dueFor(rule, last, 21_000, '2026-07-10', ahead)).toEqual({
       onDay: '2026-12-30',
       atOdometer: 30_000,
       soon: false,
     });
-    expect(dueFor(rule, last, 29_600, '2026-07-10').soon).toBe(true);
-    expect(dueFor(rule, last, 21_000, '2026-12-20').soon).toBe(true);
-    expect(dueFor(rule, null, 38_600, '2026-12-20')).toEqual({
+    expect(dueFor(rule, last, 29_600, '2026-07-10', ahead).soon).toBe(true);
+    expect(dueFor(rule, last, 21_000, '2026-12-20', ahead).soon).toBe(true);
+    expect(dueFor(rule, null, 38_600, '2026-12-20', ahead)).toEqual({
       onDay: null,
       atOdometer: 40_000,
       soon: false,
     });
+    const early = { remindBeforeKm: 1500, remindBeforeDays: 30 };
+    expect(dueFor(rule, last, 28_600, '2026-07-10', early).soon).toBe(true);
+    expect(dueFor(rule, last, 21_000, '2026-11-30', early).soon).toBe(true);
     expect(addMonths('2026-08-31', 6)).toBe('2027-02-28');
     expect(addMonths('2026-12-15', 1)).toBe('2027-01-15');
   });
@@ -229,6 +233,8 @@ describe('reminders', () => {
         rules: [{ modelId: null, everyKm: 10_000, everyMonths: 6 }],
       })
       .expect(200);
+    const saved = await gm.patch('/settings/business', { remindBeforeDays: 20 }).expect(200);
+    expect(saved.body).toMatchObject({ remindBeforeKm: 500, remindBeforeDays: 20 });
     const jobs = t.app.get(JobsService);
     await Promise.all([jobs.run(), jobs.run()]);
     await jobs.run();

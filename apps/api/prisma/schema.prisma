@@ -27,6 +27,10 @@ model BusinessSettings {
   taxLinkEnabled   Boolean  @default(false) @map("tax_link_enabled")
   /// A complaint without an answer for this long goes to the branch manager.
   ticketReplyHours Int      @default(24) @map("ticket_reply_hours")
+  /// How long before a service is due the app reminds the customer: the
+  /// distance or the time, whichever comes first.
+  remindBeforeKm   Int      @default(500) @map("remind_before_km")
+  remindBeforeDays Int      @default(14) @map("remind_before_days")
   /// The optional parts that this center switched on: see features.ts.
   features         String[] @default([])
   /// Days until the app reminds a customer of work they turned down.

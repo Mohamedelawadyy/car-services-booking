@@ -34,6 +34,10 @@ Then open:
 | `store@example.com` | Storekeeper, 6 October |
 | `accounts@example.com` | Accountant |
 | `support@example.com` | Customer service |
+| `marketing@example.com` | Marketing |
+
+The demo has every optional part switched on. They are in the dashboard under
+الإعدادات, then الإضافات. A real center starts with all of them off.
 
 The demo visits are dated on the day of the first start. To start again from
 nothing: `docker compose down -v`, then the same command.

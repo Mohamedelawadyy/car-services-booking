@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -67,6 +69,8 @@ class _NoticesPageState extends State<NoticesPage> {
     final id = notice.targetId;
     if (id == null) return;
     final car = state.vehicleById(id);
+    // The notice can be newer than the car's data on this phone.
+    if (car != null) unawaited(state.catchUp(everything: true));
     final page = switch (notice.kind) {
       NoticeKind.invoiceIssued => InvoicePage(id),
       NoticeKind.ticketReply => const TicketsPage(),

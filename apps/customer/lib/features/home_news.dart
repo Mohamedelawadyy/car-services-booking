@@ -72,7 +72,7 @@ class _OfferCard extends StatelessWidget {
             Text(context.text(offer.body)),
             const SizedBox(height: 4),
             Text(
-              context.l10n.offerUntil(context.date(offer.endsAt)),
+              context.l10n.offerUntil(context.date(offer.lastDay)),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),

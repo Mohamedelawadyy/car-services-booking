@@ -69,17 +69,19 @@ The apps show their own text for each `code`.
 
 | Route | Who | What |
 |---|---|---|
-| `GET /health`, `GET /config` | anyone | Center name, currency, sign-in method |
+| `GET /health`, `GET /config` | anyone | Center name, currency, sign-in method, optional parts that are on |
 | `GET /catalog/branches`, `/catalog/services?modelId&branchId`, `/catalog/car-models` | anyone | What the app shows |
 | `POST /auth/code`, `/auth/code/verify`, `/auth/register` | customer | Sign in with a code |
 | `POST /auth/refresh`, `/auth/logout` | customer | |
 | `GET PATCH DELETE /me` | customer | Details, delete the account |
 | `POST /me/contacts/code`, `/me/contacts/confirm` | customer | Confirm or change the phone or email |
-| `GET POST /me/vehicles`, `PATCH DELETE /me/vehicles/:id` | customer | Own cars |
+| `GET POST /me/vehicles`, `PATCH DELETE /me/vehicles/:id`, `PUT …/documents` | customer | Own cars, and when the licence and insurance end |
 | `GET /me/bookings/slots?branchId&day&serviceIds` | customer | Free times of a day |
 | `GET POST /me/bookings`, `GET /me/bookings/:id`, `POST …/reschedule`, `POST …/cancel` | customer | Own bookings |
 | `POST /me/bookings/:id/decisions` | customer | Agree to extra work, or refuse it |
-| `GET /me/invoices`, `GET /me/invoices/:id`, `GET /me/vehicles/:id/history` | customer | |
+| `POST /me/bookings/:id/inspection/confirm` | customer | Agree to the car's condition on arrival |
+| `GET /me/offers` | customer | Offers to book with |
+| `GET /me/invoices`, `GET /me/invoices/:id`, `…/pdf`, `GET /me/vehicles/:id/history` | customer | |
 | `GET /me/tickets`, `POST /me/tickets`, `POST …/messages`, `POST …/photos` | customer | Complaints |
 | `POST /me/bookings/:id/rating`, `GET /me/bookings/:id/photos/:photoId` | customer | |
 | `GET /me/notifications`, `POST /me/notifications/read` | customer | |
@@ -91,13 +93,19 @@ The apps show their own text for each `code`.
 | `GET /work-orders?branchId`, `GET /work-orders/:id` | `work_orders.view`, or the car's own technician | Cars in the branch now |
 | `POST /work-orders/:id/start`, `…/items`, `…/photos`, `…/ready`, `PUT …/notes` | `work_orders.update` | |
 | `PUT …/technician`, `POST …/decisions`, `POST …/deliver` | also `work_orders.view` | For the reception, not the technician |
+| `PUT …/inspection`, `POST …/recalls/:recallId`, `DELETE …/photos/:photoId` | `work_orders.update` | |
+| `POST …/inspection/confirm` | also `work_orders.view` | The customer agreed at the desk |
 | `POST /work-orders/:id/engine` | `vehicles.change_identity` | A new engine fitted here |
 | `POST /work-orders/:id/invoice`, `POST /invoices/:id/payments` | `invoices.issue` | |
 | `POST /invoices/:id/credit-notes`, `…/refunds`, any discount | `invoices.discount` | |
-| `GET /invoices?branchId&customerId&from&to`, `GET /invoices/:id` | `invoices.view` | |
+| `GET /invoices?branchId&customerId&from&to`, `GET /invoices/:id`, `…/pdf` | `invoices.view` | |
 | `POST /tickets` | `tickets.open` | For a customer who calls |
 | `GET /tickets?status&mine`, `GET /tickets/:id`, `POST …/messages`, `PUT …/assignee`, `PUT …/branch`, `POST …/resolve` | `tickets.reply` | |
 | `GET /reports?from&to&branchId` | `reports.view` | |
+| `GET /reports/profit?from&to&branchId`, `/reports/slow-parts?days&branchId` | also `stock.view_cost` | |
+| `POST /audience`, `/audience/export`, `/audience/:customerId/calls` | `customers.follow_up`, in every branch | Choose customers and call them |
+| `GET POST /campaigns`, `POST …/start`, `…/stop`, `DELETE /campaigns/:id` | `campaigns.manage`, in every branch | Messages and offers |
+| `GET POST /recalls`, `POST /recalls/count`, `GET /recalls/:id`, `PUT …/active` | `campaigns.manage`, in every branch | |
 | `GET /stock?warehouseId&search&low`, `/stock/warehouses`, `/stock/movements`, `/stock/purchases`, `/stock/requests`, `/parts?search`, `/parts/:id/availability` | `stock.view` | Costs only with `stock.view_cost` |
 | `POST /stock/purchases`, `/stock/transfers`, `POST /stock/requests/:itemId/issue`, `…/return`, `…/reserve`, `…/release`, `/suppliers` | `stock.move` | |
 | `PUT /stock/purchases/:id/costs` | `stock.view_cost` | |
@@ -156,7 +164,16 @@ The apps show their own text for each `code`.
 - **Reminders** are made every five minutes by `JobsService`. Each has a key, so
   several servers never send one twice. The due date is six months after the
   last visit, or whatever the center sets, and the distance uses the last
-  reading we know.
+  reading we know. How long before it they go out is in the settings.
+- **Optional parts** are listed in `src/settings/features.ts`. Each center
+  switches them on, and all start off. A route of a part calls `requireFeature`,
+  and what was already recorded still shows after the part is switched off.
+- **Campaigns** reach only customers who agreed to offers and are signed in to
+  the app. A recall is a safety notice, so it reaches every owner. An offer is
+  good for one booking. The invoice takes it off by itself, and a cancelled
+  booking gives it back.
+- **Check-in.** Work cannot start before the car's condition is recorded, but it
+  never waits for the customer to agree. After that the record is locked.
 - **Photos** are in `FILES_DIR`, named at random. Back it up with the database.
   They are only served through routes that check who is asking.
 - **Accounts made by the reception** belong to the first person who signs in

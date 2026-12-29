@@ -1,8 +1,10 @@
 import { addDays, fromDateColumn, localDay, toDateColumn } from '../common/time.js';
 
-/** Remind this long before, so there is time to book. */
-const SOON_KM = 500;
-const SOON_DAYS = 14;
+/** Remind this long before, so there is time to book. Each center sets it. */
+export interface Ahead {
+  remindBeforeKm: number;
+  remindBeforeDays: number;
+}
 
 export interface Rule {
   everyKm: number | null;
@@ -26,7 +28,13 @@ export interface Due {
  * Whichever comes first, the distance or the date. A car that never had the
  * service here is due at the next round distance, because nobody knows the date.
  */
-export function dueFor(rule: Rule, last: LastDone | null, odometer: number, today: string): Due {
+export function dueFor(
+  rule: Rule,
+  last: LastDone | null,
+  odometer: number,
+  today: string,
+  { remindBeforeKm, remindBeforeDays }: Ahead,
+): Due {
   const { everyKm, everyMonths } = rule;
   const atOdometer =
     everyKm === null
@@ -39,8 +47,8 @@ export function dueFor(rule: Rule, last: LastDone | null, odometer: number, toda
     onDay,
     atOdometer,
     soon:
-      (atOdometer !== null && atOdometer - odometer <= SOON_KM) ||
-      (onDay !== null && onDay <= addDays(today, SOON_DAYS)),
+      (atOdometer !== null && atOdometer - odometer <= remindBeforeKm) ||
+      (onDay !== null && onDay <= addDays(today, remindBeforeDays)),
   };
 }
 

@@ -15,6 +15,8 @@ const updateSchema = z.strictObject({
   vatRate: z.number().min(0).max(100).multipleOf(0.01).optional(),
   taxNumber: z.string().trim().max(50).nullish(),
   ticketReplyHours: z.number().int().min(1).max(720).optional(),
+  remindBeforeKm: z.number().int().min(0).max(10_000).optional(),
+  remindBeforeDays: z.number().int().min(0).max(180).optional(),
   features: z
     .array(z.enum(FEATURES))
     .transform((list) => [...new Set(list)])
@@ -63,6 +65,8 @@ const view = (settings: BusinessSettings) => ({
   vatRate: settings.vatRate.toNumber(),
   taxNumber: settings.taxNumber,
   ticketReplyHours: settings.ticketReplyHours,
+  remindBeforeKm: settings.remindBeforeKm,
+  remindBeforeDays: settings.remindBeforeDays,
   features: settings.features,
   followUpDays: settings.followUpDays,
 });

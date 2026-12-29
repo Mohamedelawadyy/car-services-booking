@@ -215,7 +215,10 @@ class Offer {
   final LocalizedText title;
   final LocalizedText body;
   final int percent;
+
+  /// The midnight after its last day.
   final DateTime endsAt;
+  DateTime get lastDay => endsAt.subtract(const Duration(minutes: 1));
 
   /// Null covers every service of the booking.
   final String? serviceId;

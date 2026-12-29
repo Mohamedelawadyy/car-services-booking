@@ -369,6 +369,8 @@ export interface Business {
   vatRate: number;
   taxNumber: string | null;
   ticketReplyHours: number;
+  remindBeforeKm: number;
+  remindBeforeDays: number;
   features: Feature[];
   followUpDays: number;
 }
