@@ -28,6 +28,9 @@ abstract interface class CarServiceRepository {
   /// Whether a session from an earlier run is still there.
   Future<bool> restoreSession();
   Future<OtpSettings> otpSettings();
+
+  /// The extras that this center switched on.
+  Future<Set<Feature>> features();
   Future<void> sendCode(OtpMethod method, String identifier);
 
   /// Throws [ApiException.wrongCode].
@@ -43,12 +46,20 @@ abstract interface class CarServiceRepository {
   Future<void> signOut();
   Future<Customer> customer();
   Future<void> setLanguage(String languageCode);
+  Future<void> setWantsOffers(bool wants);
   Future<void> deleteAccount();
 
   Future<List<CarModel>> carModels();
   Future<List<Vehicle>> vehicles();
   Future<Vehicle> addVehicle(NewVehicle vehicle);
   Future<void> removeVehicle(Vehicle vehicle);
+
+  /// Dates to remind the customer of. Null forgets one.
+  Future<void> setDocuments(
+    Vehicle vehicle, {
+    required DateTime? licenceEndsOn,
+    required DateTime? insuranceEndsOn,
+  });
   Future<CarHistory> history(Vehicle vehicle);
 
   /// Prices can differ by car model and by branch.
@@ -62,6 +73,8 @@ abstract interface class CarServiceRepository {
     DateTime day,
   );
 
+  /// Sent to this customer, and not used yet.
+  Future<List<Offer>> offers();
   Future<List<Booking>> bookings();
 
   /// Throws [ApiException.slotUnavailable] if the time was just taken.
@@ -70,17 +83,22 @@ abstract interface class CarServiceRepository {
     required List<CarService> services,
     required Branch branch,
     required DateTime start,
+    Offer? offer,
   });
 
   /// Throws [ApiException.slotUnavailable] if the time was just taken.
   Future<void> reschedule(Booking booking, DateTime start);
   Future<void> cancel(Booking booking);
   Future<void> decide(Booking booking, WorkItem item, {required bool approve});
+
+  /// Agrees to how the car was on arrival.
+  Future<void> confirmInspection(Booking booking, Inspection inspection);
   Future<void> rate(Booking booking, int stars, String comment);
   Future<Uint8List> workPhoto(Booking booking, WorkPhoto photo);
 
   Future<List<InvoiceSummary>> invoices();
   Future<Invoice> invoice(String id);
+  Future<Uint8List> invoicePdf(String id);
 
   Future<List<Ticket>> tickets();
   Future<Ticket> openTicket({

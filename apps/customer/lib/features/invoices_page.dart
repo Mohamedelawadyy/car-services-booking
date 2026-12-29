@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
 import '../data/models.dart';
@@ -70,6 +71,7 @@ class InvoicePage extends StatelessWidget {
       builder: (context, invoice, _) => Scaffold(
         appBar: AppBar(
           title: Text(context.l10n.invoiceNumber(ltr(invoice.number))),
+          actions: [_PdfButton(invoice)],
         ),
         body: ListView(
           padding: const EdgeInsets.all(pagePadding),
@@ -78,6 +80,49 @@ class InvoicePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens the phone's share sheet, to save, print or send the file. A browser
+/// that cannot share downloads it.
+class _PdfButton extends StatefulWidget {
+  const _PdfButton(this.invoice);
+
+  final Invoice invoice;
+
+  @override
+  State<_PdfButton> createState() => _PdfButtonState();
+}
+
+class _PdfButtonState extends State<_PdfButton> {
+  var _busy = false;
+
+  Future<void> _share() async {
+    final repository = AppScope.read(context).repository;
+    final invoice = widget.invoice;
+    // An iPad points its share sheet at the button.
+    final button = context.findRenderObject()! as RenderBox;
+    final place = button.localToGlobal(Offset.zero) & button.size;
+    setState(() => _busy = true);
+    await attempt(context, () async {
+      final pdf = await repository.invoicePdf(invoice.id);
+      final name = 'invoice-${invoice.number}.pdf';
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(pdf, mimeType: 'application/pdf')],
+          fileNameOverrides: [name],
+          sharePositionOrigin: place,
+        ),
+      );
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: context.l10n.invoicePdf,
+    onPressed: _busy ? null : _share,
+    icon: const Icon(Icons.picture_as_pdf_outlined),
+  );
 }
 
 class _InvoiceCard extends StatelessWidget {

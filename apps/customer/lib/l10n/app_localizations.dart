@@ -1144,6 +1144,240 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الصيانة مستحقة دلوقتي'**
   String get serviceDueNow;
+
+  /// No description provided for @offersTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عروض ليك'**
+  String get offersTitle;
+
+  /// No description provided for @offerPercent.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم {percent}%'**
+  String offerPercent(String percent);
+
+  /// No description provided for @offerUntil.
+  ///
+  /// In ar, this message translates to:
+  /// **'احجز لحد {day}'**
+  String offerUntil(String day);
+
+  /// No description provided for @recallTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشركة طلبت عربيتك لإصلاح: {title}'**
+  String recallTitle(String title);
+
+  /// No description provided for @recallFree.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصلاح مجاني'**
+  String get recallFree;
+
+  /// No description provided for @recallCall.
+  ///
+  /// In ar, this message translates to:
+  /// **'كلم الفرع عشان تحدد ميعاد'**
+  String get recallCall;
+
+  /// No description provided for @recallBook.
+  ///
+  /// In ar, this message translates to:
+  /// **'احجز الإصلاح'**
+  String get recallBook;
+
+  /// No description provided for @marketingTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابعتولي العروض والخصومات'**
+  String get marketingTitle;
+
+  /// No description provided for @marketingBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقدر توقفها في أي وقت'**
+  String get marketingBody;
+
+  /// No description provided for @inspectionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حالة العربية وقت الاستلام'**
+  String get inspectionTitle;
+
+  /// No description provided for @inspectionAsk.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجعها وأكدها. لو في حاجة غلط أو ناقصة، قول للاستقبال'**
+  String get inspectionAsk;
+
+  /// No description provided for @fuelLevel.
+  ///
+  /// In ar, this message translates to:
+  /// **'البنزين'**
+  String get fuelLevel;
+
+  /// No description provided for @fuelOf.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} من 8'**
+  String fuelOf(String count);
+
+  /// No description provided for @damagesNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش خبطات ولا خدوش'**
+  String get damagesNone;
+
+  /// No description provided for @belongings.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاجات سبتها جوه: {list}'**
+  String belongings(String list);
+
+  /// No description provided for @inspectionConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمام، دي حالة عربيتي'**
+  String get inspectionConfirm;
+
+  /// No description provided for @inspectionConfirmed.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتأكدت يوم {day}'**
+  String inspectionConfirmed(String day);
+
+  /// No description provided for @damageFront.
+  ///
+  /// In ar, this message translates to:
+  /// **'قدام'**
+  String get damageFront;
+
+  /// No description provided for @damageBack.
+  ///
+  /// In ar, this message translates to:
+  /// **'ورا'**
+  String get damageBack;
+
+  /// No description provided for @damageRight.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجنب اليمين'**
+  String get damageRight;
+
+  /// No description provided for @damageLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجنب الشمال'**
+  String get damageLeft;
+
+  /// No description provided for @damageRoof.
+  ///
+  /// In ar, this message translates to:
+  /// **'السقف'**
+  String get damageRoof;
+
+  /// No description provided for @damageGlass.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإزاز'**
+  String get damageGlass;
+
+  /// No description provided for @damageWheels.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجنوط والكاوتش'**
+  String get damageWheels;
+
+  /// No description provided for @damageInterior.
+  ///
+  /// In ar, this message translates to:
+  /// **'من جوه'**
+  String get damageInterior;
+
+  /// No description provided for @documents.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرخصة والتأمين'**
+  String get documents;
+
+  /// No description provided for @documentsNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'هنفكرك قبلها بشهر وقبلها بأسبوع'**
+  String get documentsNote;
+
+  /// No description provided for @licenceEnds.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرخصة بتخلص'**
+  String get licenceEnds;
+
+  /// No description provided for @insuranceEnds.
+  ///
+  /// In ar, this message translates to:
+  /// **'التأمين بيخلص'**
+  String get insuranceEnds;
+
+  /// No description provided for @addDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضيف التاريخ'**
+  String get addDate;
+
+  /// No description provided for @clearDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'امسح التاريخ'**
+  String get clearDate;
+
+  /// No description provided for @invoicePdf.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفاتورة PDF'**
+  String get invoicePdf;
+
+  /// No description provided for @noticeCheckIn.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجع حالة عربيتك وقت الاستلام وأكدها، حجز رقم {number}'**
+  String noticeCheckIn(String number);
+
+  /// No description provided for @noticeDeclined.
+  ///
+  /// In ar, this message translates to:
+  /// **'{plate} لسه محتاجة: {items}'**
+  String noticeDeclined(String plate, String items);
+
+  /// No description provided for @noticeRecall.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشركة طلبت عربيتك {plate} لإصلاح مجاني: {title}'**
+  String noticeRecall(String plate, String title);
+
+  /// No description provided for @noticeLicence.
+  ///
+  /// In ar, this message translates to:
+  /// **'رخصة {plate} بتخلص {day}'**
+  String noticeLicence(String plate, String day);
+
+  /// No description provided for @noticeInsurance.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأمين {plate} بيخلص {day}'**
+  String noticeInsurance(String plate, String day);
+
+  /// No description provided for @errorOfferGone.
+  ///
+  /// In ar, this message translates to:
+  /// **'العرض ده خلص أو اتستخدم. راجع السعر وأكد تاني'**
+  String get errorOfferGone;
+
+  /// No description provided for @errorInspectionChanged.
+  ///
+  /// In ar, this message translates to:
+  /// **'المركز عدل البيانات. راجعها تاني'**
+  String get errorInspectionChanged;
 }
 
 class _AppLocalizationsDelegate

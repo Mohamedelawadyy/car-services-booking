@@ -287,6 +287,9 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
+/// Behind what waits for the customer.
+const attentionColor = Color(0xFFFFF1DA);
+
 /// A short word on a light color.
 class Tag extends StatelessWidget {
   const Tag(this.text, {required this.color, super.key});

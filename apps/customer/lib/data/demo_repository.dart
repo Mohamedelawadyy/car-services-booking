@@ -1,4 +1,5 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show DateUtils;
 
 import 'models.dart';
 import 'repository.dart';
@@ -27,6 +28,7 @@ class DemoRepository implements CarServiceRepository {
   late Customer _customer;
   late List<Vehicle> _vehicles;
   late List<Booking> _bookings;
+  late List<Offer> _offers;
   late List<Ticket> _tickets;
   late List<Notice> _notices;
   var _nextId = 1043;
@@ -36,6 +38,7 @@ class DemoRepository implements CarServiceRepository {
       name: 'Demo',
       phone: '01000000000',
       email: 'name@example.com',
+      wantsOffers: true,
     );
     final visit = _now().subtract(const Duration(days: 164));
     final visitDay = DateTime(visit.year, visit.month, visit.day, 10);
@@ -52,6 +55,7 @@ class DemoRepository implements CarServiceRepository {
         due: [
           ServiceDue(service: _services.first.name, atKm: 40000, soon: false),
         ],
+        licenceEndsOn: _today.add(const Duration(days: 25)),
       ),
     ];
     _bookings = [
@@ -69,9 +73,24 @@ class DemoRepository implements CarServiceRepository {
         stars: 5,
       ),
     ];
+    _offers = [
+      Offer(
+        id: 'o1',
+        title: const LocalizedText('استعد للصيف', 'Ready for summer'),
+        body: const LocalizedText(
+          'خصم على صيانة التكييف قبل الزحمة.',
+          'Money off your A/C service before the rush.',
+        ),
+        percent: 20,
+        serviceId: _services[3].id,
+        endsAt: _today.add(const Duration(days: 14)),
+      ),
+    ];
     _tickets = [];
     _notices = [];
   }
+
+  DateTime get _today => DateUtils.dateOnly(_now());
 
   WorkItem _itemFor(CarService service, num price) => WorkItem(
     id: 'i-${service.id}',
@@ -92,6 +111,9 @@ class DemoRepository implements CarServiceRepository {
 
   @override
   Future<OtpSettings> otpSettings() async => settings;
+
+  @override
+  Future<Set<Feature>> features() async => Feature.values.toSet();
 
   @override
   Future<void> sendCode(OtpMethod method, String identifier) async {}
@@ -116,6 +138,7 @@ class DemoRepository implements CarServiceRepository {
     );
     _vehicles = [];
     _bookings = [];
+    _offers = [];
   }
 
   @override
@@ -126,6 +149,16 @@ class DemoRepository implements CarServiceRepository {
 
   @override
   Future<void> setLanguage(String languageCode) async {}
+
+  @override
+  Future<void> setWantsOffers(bool wants) async {
+    _customer = Customer(
+      name: _customer.name,
+      phone: _customer.phone,
+      email: _customer.email,
+      wantsOffers: wants,
+    );
+  }
 
   @override
   Future<void> deleteAccount() async => _reset();
@@ -165,6 +198,33 @@ class DemoRepository implements CarServiceRepository {
       throw const ApiException('car_has_bookings');
     }
     _vehicles = _vehicles.where((v) => v.id != vehicle.id).toList();
+  }
+
+  @override
+  Future<void> setDocuments(
+    Vehicle vehicle, {
+    required DateTime? licenceEndsOn,
+    required DateTime? insuranceEndsOn,
+  }) async {
+    _vehicles = [
+      for (final v in _vehicles)
+        if (v.id == vehicle.id)
+          Vehicle(
+            id: v.id,
+            model: v.model,
+            year: v.year,
+            plate: v.plate,
+            odometerKm: v.odometerKm,
+            chassisNumber: v.chassisNumber,
+            engineNumber: v.engineNumber,
+            verified: v.verified,
+            due: v.due,
+            licenceEndsOn: licenceEndsOn,
+            insuranceEndsOn: insuranceEndsOn,
+          )
+        else
+          v,
+    ];
   }
 
   @override
@@ -235,6 +295,9 @@ class DemoRepository implements CarServiceRepository {
   }
 
   @override
+  Future<List<Offer>> offers() async => _offers;
+
+  @override
   Future<List<Booking>> bookings() async =>
       List.of(_bookings)..sort((a, b) => b.start.compareTo(a.start));
 
@@ -244,6 +307,7 @@ class DemoRepository implements CarServiceRepository {
     required List<CarService> services,
     required Branch branch,
     required DateTime start,
+    Offer? offer,
   }) async {
     _claim(branch, start);
     final number = _nextId++;
@@ -255,9 +319,16 @@ class DemoRepository implements CarServiceRepository {
       services: services,
       start: start,
       status: BookingStatus.confirmed,
-      expectedTotal: services.fold(0, (sum, s) => sum + s.price),
+      expectedTotal: priceOf(services, offer),
       canChange: true,
+      offer: offer == null
+          ? null
+          : BookedOffer(
+              title: offer.title,
+              discount: offer.discountFor(services),
+            ),
     );
+    _offers = _offers.where((o) => o.id != offer?.id).toList();
     _bookings = [..._bookings, booking];
     return booking;
   }
@@ -301,6 +372,21 @@ class DemoRepository implements CarServiceRepository {
   }
 
   @override
+  Future<void> confirmInspection(Booking booking, Inspection inspection) async {
+    _replace(
+      booking.copyWith(
+        inspection: Inspection(
+          fuel: inspection.fuel,
+          damages: inspection.damages,
+          belongings: inspection.belongings,
+          recordedAt: inspection.recordedAt,
+          confirmedAt: _now(),
+        ),
+      ),
+    );
+  }
+
+  @override
   Future<void> rate(Booking booking, int stars, String comment) async {
     _replace(booking.copyWith(stars: stars));
     if (stars > 2) return;
@@ -338,11 +424,15 @@ class DemoRepository implements CarServiceRepository {
       branch: booking.branch.name,
       car: booking.vehicle.title,
       items: booking.items.where((i) => i.approval.isAgreed).toList(),
-      discount: 0,
+      discount: booking.offer?.discount ?? 0,
       vatRate: rate,
       vatAmount: cents / 100,
     );
   }
+
+  @override
+  Future<Uint8List> invoicePdf(String id) =>
+      throw const ApiException('not_found');
 
   @override
   Future<List<Ticket>> tickets() async => _tickets;
@@ -431,6 +521,14 @@ class DemoRepository implements CarServiceRepository {
       BookingStatus.confirmed => _replace(
         booking.copyWith(
           status: BookingStatus.received,
+          inspection: Inspection(
+            fuel: 4,
+            damages: const [
+              (place: DamagePlace.back, note: 'خدش صغير في الإكصدام'),
+            ],
+            belongings: 'شاحن موبايل',
+            recordedAt: _now(),
+          ),
           items: [for (final s in booking.services) _itemFor(s, s.price)],
         ),
       ),

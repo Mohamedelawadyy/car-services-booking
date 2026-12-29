@@ -27,6 +27,7 @@ class _LoginPageState extends State<LoginPage> {
   final _otherContact = TextEditingController();
 
   OtpSettings? _settings;
+  Set<Feature> _features = const {};
   var _loadFailed = false;
 
   /// The method the code went out by, or null before it is sent.
@@ -36,6 +37,7 @@ class _LoginPageState extends State<LoginPage> {
   /// that the center has on file.
   List<OtpMethod>? _otherMethods;
   var _registering = false;
+  var _wantsOffers = false;
 
   /// Picked instead of the main method, for example email instead of WhatsApp.
   OtpMethod? _chosen;
@@ -60,8 +62,16 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _loadSettings() async {
     setState(() => _loadFailed = false);
     try {
-      final settings = await AppScope.read(context).repository.otpSettings();
-      if (mounted) setState(() => _settings = settings);
+      final repository = AppScope.read(context).repository;
+      final (settings, features) = await (
+        repository.otpSettings(),
+        repository.features(),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _features = features;
+      });
     } catch (error) {
       debugPrint('Loading sign-in settings failed: $error');
       if (mounted) setState(() => _loadFailed = true);
@@ -124,6 +134,7 @@ class _LoginPageState extends State<LoginPage> {
         languageCode: state.locale.languageCode,
       );
       await state.signedInNow();
+      if (_wantsOffers) await state.setWantsOffers(true);
     });
   }
 
@@ -317,7 +328,19 @@ class _LoginPageState extends State<LoginPage> {
             errorText: _error,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
+        if (_features.contains(Feature.campaigns))
+          Material(
+            type: MaterialType.transparency,
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(l10n.marketingTitle),
+              value: _wantsOffers,
+              onChanged: (wants) => setState(() => _wantsOffers = wants!),
+            ),
+          ),
+        const SizedBox(height: 8),
         FilledButton(
           onPressed: _busy ? null : _register,
           child: Text(l10n.createAccount),

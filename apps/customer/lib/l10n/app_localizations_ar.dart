@@ -601,4 +601,144 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get serviceDueNow => 'الصيانة مستحقة دلوقتي';
+
+  @override
+  String get offersTitle => 'عروض ليك';
+
+  @override
+  String offerPercent(String percent) {
+    return 'خصم $percent%';
+  }
+
+  @override
+  String offerUntil(String day) {
+    return 'احجز لحد $day';
+  }
+
+  @override
+  String recallTitle(String title) {
+    return 'الشركة طلبت عربيتك لإصلاح: $title';
+  }
+
+  @override
+  String get recallFree => 'الإصلاح مجاني';
+
+  @override
+  String get recallCall => 'كلم الفرع عشان تحدد ميعاد';
+
+  @override
+  String get recallBook => 'احجز الإصلاح';
+
+  @override
+  String get marketingTitle => 'ابعتولي العروض والخصومات';
+
+  @override
+  String get marketingBody => 'تقدر توقفها في أي وقت';
+
+  @override
+  String get inspectionTitle => 'حالة العربية وقت الاستلام';
+
+  @override
+  String get inspectionAsk =>
+      'راجعها وأكدها. لو في حاجة غلط أو ناقصة، قول للاستقبال';
+
+  @override
+  String get fuelLevel => 'البنزين';
+
+  @override
+  String fuelOf(String count) {
+    return '$count من 8';
+  }
+
+  @override
+  String get damagesNone => 'مفيش خبطات ولا خدوش';
+
+  @override
+  String belongings(String list) {
+    return 'حاجات سبتها جوه: $list';
+  }
+
+  @override
+  String get inspectionConfirm => 'تمام، دي حالة عربيتي';
+
+  @override
+  String inspectionConfirmed(String day) {
+    return 'اتأكدت يوم $day';
+  }
+
+  @override
+  String get damageFront => 'قدام';
+
+  @override
+  String get damageBack => 'ورا';
+
+  @override
+  String get damageRight => 'الجنب اليمين';
+
+  @override
+  String get damageLeft => 'الجنب الشمال';
+
+  @override
+  String get damageRoof => 'السقف';
+
+  @override
+  String get damageGlass => 'الإزاز';
+
+  @override
+  String get damageWheels => 'الجنوط والكاوتش';
+
+  @override
+  String get damageInterior => 'من جوه';
+
+  @override
+  String get documents => 'الرخصة والتأمين';
+
+  @override
+  String get documentsNote => 'هنفكرك قبلها بشهر وقبلها بأسبوع';
+
+  @override
+  String get licenceEnds => 'الرخصة بتخلص';
+
+  @override
+  String get insuranceEnds => 'التأمين بيخلص';
+
+  @override
+  String get addDate => 'ضيف التاريخ';
+
+  @override
+  String get clearDate => 'امسح التاريخ';
+
+  @override
+  String get invoicePdf => 'الفاتورة PDF';
+
+  @override
+  String noticeCheckIn(String number) {
+    return 'راجع حالة عربيتك وقت الاستلام وأكدها، حجز رقم $number';
+  }
+
+  @override
+  String noticeDeclined(String plate, String items) {
+    return '$plate لسه محتاجة: $items';
+  }
+
+  @override
+  String noticeRecall(String plate, String title) {
+    return 'الشركة طلبت عربيتك $plate لإصلاح مجاني: $title';
+  }
+
+  @override
+  String noticeLicence(String plate, String day) {
+    return 'رخصة $plate بتخلص $day';
+  }
+
+  @override
+  String noticeInsurance(String plate, String day) {
+    return 'تأمين $plate بيخلص $day';
+  }
+
+  @override
+  String get errorOfferGone => 'العرض ده خلص أو اتستخدم. راجع السعر وأكد تاني';
+
+  @override
+  String get errorInspectionChanged => 'المركز عدل البيانات. راجعها تاني';
 }

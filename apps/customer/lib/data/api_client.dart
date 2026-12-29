@@ -65,6 +65,9 @@ class ApiClient {
   Future<dynamic> patch(String path, Object body) =>
       _json('PATCH', path, body: body);
 
+  Future<dynamic> put(String path, Object body) =>
+      _json('PUT', path, body: body);
+
   Future<void> delete(String path) => _json('DELETE', path);
 
   Future<Uint8List> bytes(String path) async =>

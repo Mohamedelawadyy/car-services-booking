@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../data/models.dart';
 import '../format.dart';
 import '../widgets/common.dart';
+import 'home_news.dart';
 import 'invoices_page.dart';
 
 /// Opens the add-car form. Returns the new car, or null if the customer left.
@@ -252,7 +253,9 @@ class CarPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final state = AppScope.read(context);
+    final state = AppScope.of(context);
+    // As it is now: its dates and recalls can change while this is open.
+    final vehicle = state.vehicleById(this.vehicle.id) ?? this.vehicle;
     return Scaffold(
       appBar: AppBar(title: Text(vehicle.title)),
       body: LoadedBuilder(
@@ -260,6 +263,10 @@ class CarPage extends StatelessWidget {
         builder: (context, history, _) => ListView(
           padding: const EdgeInsets.all(pagePadding),
           children: [
+            for (final recall in vehicle.recalls) ...[
+              RecallCard(vehicle, recall),
+              const SizedBox(height: 16),
+            ],
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -292,6 +299,28 @@ class CarPage extends StatelessWidget {
                     ],
                   ),
                 ),
+            ],
+            if (state.features.contains(Feature.documents)) ...[
+              SectionTitle(l10n.documents),
+              Text(l10n.documentsNote),
+              _DateLine(
+                l10n.licenceEnds,
+                vehicle.licenceEndsOn,
+                (day) => state.setDocuments(
+                  vehicle,
+                  licenceEndsOn: day,
+                  insuranceEndsOn: vehicle.insuranceEndsOn,
+                ),
+              ),
+              _DateLine(
+                l10n.insuranceEnds,
+                vehicle.insuranceEndsOn,
+                (day) => state.setDocuments(
+                  vehicle,
+                  licenceEndsOn: vehicle.licenceEndsOn,
+                  insuranceEndsOn: day,
+                ),
+              ),
             ],
             if (history.warranties.isNotEmpty) ...[
               SectionTitle(l10n.warranties),
@@ -331,6 +360,52 @@ class CarPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A date that the customer can set, change and remove.
+class _DateLine extends StatelessWidget {
+  const _DateLine(this.label, this.day, this.save);
+
+  final String label;
+  final DateTime? day;
+  final Future<void> Function(DateTime? day) save;
+
+  Future<void> _pick(BuildContext context) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final first = DateTime(today.year - 1);
+    final last = DateTime(today.year + 10, 12, 31);
+    final known = day;
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: first,
+      lastDate: last,
+      initialDate: known == null || known.isBefore(first) || known.isAfter(last)
+          ? today
+          : known,
+    );
+    if (picked != null && context.mounted) {
+      await attempt(context, () => save(picked));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(label)),
+      TextButton(
+        onPressed: () => _pick(context),
+        child: Text(
+          day == null ? context.l10n.addDate : context.fullDate(day!),
+        ),
+      ),
+      if (day != null)
+        IconButton(
+          tooltip: context.l10n.clearDate,
+          onPressed: () => attempt(context, () => save(null)),
+          icon: const Icon(Icons.close, size: 20),
+        ),
+    ],
+  );
 }
 
 class _NumberLine extends StatelessWidget {

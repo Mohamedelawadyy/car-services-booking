@@ -4,7 +4,9 @@ import '../app_state.dart';
 import '../data/models.dart';
 import '../format.dart';
 import '../widgets/common.dart';
+import 'booking_flow.dart';
 import 'bookings_page.dart';
+import 'cars_page.dart';
 import 'invoices_page.dart';
 import 'tickets_page.dart';
 
@@ -57,12 +59,21 @@ class _NoticesPageState extends State<NoticesPage> {
   }
 
   void _open(Notice notice) {
+    final state = AppScope.read(context);
+    if (notice.kind == NoticeKind.campaign) {
+      openBooking(context, service: state.serviceById(notice.serviceId));
+      return;
+    }
     final id = notice.targetId;
     if (id == null) return;
+    final car = state.vehicleById(id);
     final page = switch (notice.kind) {
       NoticeKind.invoiceIssued => InvoicePage(id),
       NoticeKind.ticketReply => const TicketsPage(),
-      NoticeKind.serviceDue => null,
+      NoticeKind.serviceDue ||
+      NoticeKind.recall ||
+      NoticeKind.licenceEnds ||
+      NoticeKind.insuranceEnds => car == null ? null : CarPage(car),
       _ => BookingPage(bookingId: id),
     };
     if (page == null) return;
@@ -72,6 +83,8 @@ class _NoticesPageState extends State<NoticesPage> {
   String _text(Notice notice) {
     final l10n = context.l10n;
     final start = notice.start;
+    final title = notice.title == null ? '' : context.text(notice.title!);
+    final day = start == null ? '' : context.fullDate(start);
     final time = start == null
         ? ''
         : context.join([context.date(start), context.time(start)]);
@@ -88,6 +101,12 @@ class _NoticesPageState extends State<NoticesPage> {
         notice.number,
         notice.service == null ? '' : context.text(notice.service!),
       ),
+      NoticeKind.checkIn => l10n.noticeCheckIn(notice.number),
+      NoticeKind.declinedWork => l10n.noticeDeclined(notice.number, title),
+      NoticeKind.campaign => title,
+      NoticeKind.recall => l10n.noticeRecall(notice.number, title),
+      NoticeKind.licenceEnds => l10n.noticeLicence(notice.number, day),
+      NoticeKind.insuranceEnds => l10n.noticeInsurance(notice.number, day),
     };
   }
 
@@ -111,11 +130,17 @@ class _NoticesPageState extends State<NoticesPage> {
                 child: Icon(_icon(notice.kind)),
               ),
               title: Text(_text(notice)),
-              subtitle: Text(
-                context.join([
-                  context.fullDate(notice.at),
-                  context.time(notice.at),
-                ]),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (notice.body case final body?) Text(context.text(body)),
+                  Text(
+                    context.join([
+                      context.fullDate(notice.at),
+                      context.time(notice.at),
+                    ]),
+                  ),
+                ],
               ),
               onTap: () => _open(notice),
             ),
@@ -131,6 +156,9 @@ IconData _icon(NoticeKind kind) => switch (kind) {
   NoticeKind.carDelivered => Icons.star_border,
   NoticeKind.invoiceIssued => Icons.receipt_long_outlined,
   NoticeKind.ticketReply => Icons.chat_outlined,
-  NoticeKind.serviceDue => Icons.build_outlined,
+  NoticeKind.serviceDue || NoticeKind.declinedWork => Icons.build_outlined,
+  NoticeKind.checkIn => Icons.fact_check_outlined,
+  NoticeKind.campaign => Icons.local_offer_outlined,
+  NoticeKind.recall => Icons.warning_amber,
   _ => Icons.calendar_today_outlined,
 };

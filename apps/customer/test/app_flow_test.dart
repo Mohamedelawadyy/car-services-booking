@@ -33,13 +33,27 @@ void main() {
     return state;
   }
 
-  Future<void> tapText(WidgetTester tester, String text) async {
-    final target = find.text(text).last;
-    await tester.ensureVisible(target);
+  /// Lists build only what is near the screen, so this scrolls until it shows.
+  Future<void> tap(WidgetTester tester, Finder target) async {
+    if (target.evaluate().isEmpty) {
+      final list = find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      tester.state<ScrollableState>(list).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(target, 150, scrollable: list);
+    }
+    await tester.ensureVisible(target.last);
     await tester.pumpAndSettle();
-    await tester.tap(target);
+    await tester.tap(target.last);
     await tester.pumpAndSettle();
   }
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tap(tester, find.text(text));
 
   Future<void> signIn(WidgetTester tester) async {
     await tester.enterText(find.byKey(const Key('identifier')), '01012345678');
@@ -221,6 +235,62 @@ void main() {
     expect(repository.asked, before);
   });
 
+  testWidgets('books with an offer, and confirms the car on arrival', (
+    tester,
+  ) async {
+    final repository = DemoRepository();
+    final state = await pumpApp(
+      tester,
+      brandIds().first,
+      repository: repository,
+    );
+    await signIn(tester);
+    await tapText(tester, 'Ready for summer');
+    await tapText(tester, 'Next');
+    await tapText(tester, 'Next');
+    await tapText(tester, 'Nasr City');
+    await tapText(tester, 'Next');
+    Finder freeSlots() => find.byWidgetPredicate(
+      (w) => w is OutlinedButton && w.onPressed != null,
+    );
+    if (freeSlots().evaluate().isEmpty) {
+      final next = DateTime.now().add(const Duration(days: 2));
+      await tapText(tester, '${next.day}');
+    }
+    await tester.tap(freeSlots().first);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Next');
+    expect(find.text('EGP -180'), findsOneWidget);
+    expect(find.text('EGP 720'), findsOneWidget);
+    await tapText(tester, 'Confirm booking');
+    expect(state.offers, isEmpty);
+    expect(state.openBookings.single.total, 720);
+
+    repository.advanceNextBooking();
+    await state.reload();
+    await tester.pumpAndSettle();
+    expect(state.openBookings.single.total, 720);
+    // The message about the booking covers the button for a while.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Yes, this is right');
+    expect(state.openBookings.single.inspection!.confirmedAt, isNotNull);
+    expect(find.text('Yes, this is right'), findsNothing);
+  });
+
+  testWidgets('stops offers and forgets a date', (tester) async {
+    final state = await pumpApp(tester, brandIds().first);
+    await signIn(tester);
+    await tapText(tester, 'Account');
+    await tapText(tester, 'Send me offers and discounts');
+    expect(state.customer.wantsOffers, isFalse);
+    await tapText(tester, 'My cars');
+    await tapText(tester, state.vehicles.single.title);
+    await tap(tester, find.byTooltip('Remove the date'));
+    expect(state.vehicles.single.licenceEndsOn, isNull);
+    expect(find.text('Add the date'), findsNWidgets(2));
+  });
+
   testWidgets('agrees to extra work, gets the invoice, then complains', (
     tester,
   ) async {
@@ -263,8 +333,7 @@ void main() {
       ..advanceNextBooking();
     await state.reload();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('2 of 5'));
-    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('2 of 5'));
     await tapText(tester, 'Send rating');
     expect(state.bookingById(booking.id)!.stars, 2);
     // The thank-you message covers the button for a while.

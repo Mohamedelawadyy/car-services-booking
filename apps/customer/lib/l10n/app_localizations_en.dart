@@ -607,4 +607,145 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serviceDueNow => 'Service is due now';
+
+  @override
+  String get offersTitle => 'Offers for you';
+
+  @override
+  String offerPercent(String percent) {
+    return '$percent% off';
+  }
+
+  @override
+  String offerUntil(String day) {
+    return 'Book by $day';
+  }
+
+  @override
+  String recallTitle(String title) {
+    return 'Recall for your car: $title';
+  }
+
+  @override
+  String get recallFree => 'The repair is free';
+
+  @override
+  String get recallCall => 'Call the branch to set a time';
+
+  @override
+  String get recallBook => 'Book the repair';
+
+  @override
+  String get marketingTitle => 'Send me offers and discounts';
+
+  @override
+  String get marketingBody => 'You can stop them at any time';
+
+  @override
+  String get inspectionTitle => 'Your car on arrival';
+
+  @override
+  String get inspectionAsk =>
+      'Check it and confirm. If something is wrong or missing, tell the reception';
+
+  @override
+  String get fuelLevel => 'Fuel';
+
+  @override
+  String fuelOf(String count) {
+    return '$count of 8';
+  }
+
+  @override
+  String get damagesNone => 'No damage';
+
+  @override
+  String belongings(String list) {
+    return 'Left inside: $list';
+  }
+
+  @override
+  String get inspectionConfirm => 'Yes, this is right';
+
+  @override
+  String inspectionConfirmed(String day) {
+    return 'Confirmed on $day';
+  }
+
+  @override
+  String get damageFront => 'Front';
+
+  @override
+  String get damageBack => 'Back';
+
+  @override
+  String get damageRight => 'Right side';
+
+  @override
+  String get damageLeft => 'Left side';
+
+  @override
+  String get damageRoof => 'Roof';
+
+  @override
+  String get damageGlass => 'Glass';
+
+  @override
+  String get damageWheels => 'Wheels and tires';
+
+  @override
+  String get damageInterior => 'Interior';
+
+  @override
+  String get documents => 'Licence and insurance';
+
+  @override
+  String get documentsNote => 'We remind you a month and a week before';
+
+  @override
+  String get licenceEnds => 'Licence ends';
+
+  @override
+  String get insuranceEnds => 'Insurance ends';
+
+  @override
+  String get addDate => 'Add the date';
+
+  @override
+  String get clearDate => 'Remove the date';
+
+  @override
+  String get invoicePdf => 'Invoice as PDF';
+
+  @override
+  String noticeCheckIn(String number) {
+    return 'Check how your car was on arrival, and confirm it, booking $number';
+  }
+
+  @override
+  String noticeDeclined(String plate, String items) {
+    return '$plate still needs: $items';
+  }
+
+  @override
+  String noticeRecall(String plate, String title) {
+    return '$plate is under recall for a free repair: $title';
+  }
+
+  @override
+  String noticeLicence(String plate, String day) {
+    return 'The licence of $plate ends on $day';
+  }
+
+  @override
+  String noticeInsurance(String plate, String day) {
+    return 'The insurance of $plate ends on $day';
+  }
+
+  @override
+  String get errorOfferGone =>
+      'This offer is over or was used. Check the price and confirm again';
+
+  @override
+  String get errorInspectionChanged => 'The center changed it. Check it again';
 }

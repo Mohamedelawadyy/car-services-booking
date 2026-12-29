@@ -4,8 +4,9 @@ import '../app_state.dart';
 import '../data/models.dart';
 import '../format.dart';
 import '../widgets/common.dart';
-import '../widgets/remote_photo.dart';
+import 'booking_flow.dart';
 import 'cars_page.dart';
+import 'inspection_card.dart';
 import 'invoices_page.dart';
 import 'slot_picker.dart';
 
@@ -178,6 +179,12 @@ class BookingPage extends StatelessWidget {
               _DecisionCard(booking, item, key: ValueKey(item.id)),
               const SizedBox(height: 20),
             ],
+            if (booking.inspection case final inspection?
+                when inspection.confirmedAt == null &&
+                    booking.status.isOpen) ...[
+              InspectionCard(booking, inspection),
+              const SizedBox(height: 20),
+            ],
             if (booking.canRate) ...[
               _RatingCard(booking),
               const SizedBox(height: 20),
@@ -206,6 +213,11 @@ class BookingPage extends StatelessWidget {
                       ),
                     for (final item in booking.items)
                       if (item.approval != Approval.pending) WorkItemLine(item),
+                    if (booking.offer case final offer? when offer.discount > 0)
+                      PriceLine(
+                        label: context.text(offer.title),
+                        amount: -offer.discount,
+                      ),
                     const SizedBox(height: 4),
                     PriceLine(
                       label: booking.status == BookingStatus.delivered
@@ -220,19 +232,20 @@ class BookingPage extends StatelessWidget {
             ),
             if (booking.photos.isNotEmpty) ...[
               SectionTitle(l10n.photos),
-              for (final photo in booking.photos)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      RemotePhoto(
-                        load: () => state.repository.workPhoto(booking, photo),
-                      ),
-                      if (photo.caption.isNotEmpty) Text(photo.caption),
-                    ],
-                  ),
-                ),
+              WorkPhotos(booking, booking.photos),
+            ],
+            if (booking.inspection case final inspection?
+                when inspection.confirmedAt != null ||
+                    !booking.status.isOpen) ...[
+              const SizedBox(height: 20),
+              InspectionCard(booking, inspection),
+            ],
+            if (booking.hasDeclinedWork) ...[
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => openBooking(context, vehicle: booking.vehicle),
+                child: Text(l10n.bookNow),
+              ),
             ],
             if (booking.invoiceId case final invoiceId?) ...[
               const SizedBox(height: 20),
@@ -298,7 +311,7 @@ class _DecisionCardState extends State<_DecisionCard> {
     final l10n = context.l10n;
     final item = widget.item;
     return Card(
-      color: const Color(0xFFFFF1DA),
+      color: attentionColor,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -311,6 +324,7 @@ class _DecisionCardState extends State<_DecisionCard> {
             const SizedBox(height: 8),
             WorkItemLine(item),
             if (item.reason.isNotEmpty) Text(item.reason),
+            WorkPhotos(widget.booking, item.photos),
             const SizedBox(height: 14),
             Row(
               children: [

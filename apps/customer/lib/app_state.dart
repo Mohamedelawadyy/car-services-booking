@@ -37,6 +37,8 @@ class AppState extends ChangeNotifier {
   List<Branch> branches = const [];
   List<Booking> bookings = const [];
   List<Notice> notices = const [];
+  List<Offer> offers = const [];
+  Set<Feature> features = const {};
 
   int get unreadNotices => notices.where((n) => !n.read).length;
 
@@ -48,6 +50,23 @@ class AppState extends ChangeNotifier {
   /// Finished visits, newest first.
   List<Booking> get records =>
       bookings.where((b) => b.status == BookingStatus.delivered).toList();
+
+  Vehicle? vehicleById(String id) =>
+      vehicles.where((v) => v.id == id).firstOrNull;
+
+  CarService? serviceById(String? id) =>
+      services.where((s) => s.id == id).firstOrNull;
+
+  /// The offer that takes the most off these services, if any does.
+  Offer? bestOffer(Iterable<CarService> chosen) {
+    Offer? best;
+    num most = 0;
+    for (final offer in offers) {
+      final discount = offer.discountFor(chosen);
+      if (discount > most) (best, most) = (offer, discount);
+    }
+    return best;
+  }
 
   Booking? bookingById(String id) =>
       bookings.where((b) => b.id == id).firstOrNull;
@@ -87,6 +106,7 @@ class AppState extends ChangeNotifier {
     vehicles = const [];
     bookings = const [];
     notices = const [];
+    offers = const [];
     notifyListeners();
   }
 
@@ -107,38 +127,51 @@ class AppState extends ChangeNotifier {
   Future<void> reload() async {
     final asked = ++_asked;
     final session = _session;
-    final (c, v, s, br, bk, n) = await (
+    final (c, v, s, br, f, bk, n, o) = await (
       repository.customer(),
       repository.vehicles(),
       repository.services(),
       repository.branches(),
+      repository.features(),
       repository.bookings(),
       repository.notices(),
+      repository.offers(),
     ).wait;
     if (session != _session) return;
     customer = c;
     vehicles = v;
     services = s;
     branches = br;
-    _show(asked, bk, n);
+    features = f;
+    _show(asked, bk, n, o);
     notifyListeners();
   }
 
   Future<void> reloadBookings() async {
     final asked = ++_asked;
     final session = _session;
-    final (bk, n) = await (repository.bookings(), repository.notices()).wait;
+    final (bk, n, o) = await (
+      repository.bookings(),
+      repository.notices(),
+      repository.offers(),
+    ).wait;
     if (session != _session) return;
-    _show(asked, bk, n);
+    _show(asked, bk, n, o);
     notifyListeners();
   }
 
   /// A slow answer must not cover a newer one.
-  void _show(int asked, List<Booking> bookings, List<Notice> notices) {
+  void _show(
+    int asked,
+    List<Booking> bookings,
+    List<Notice> notices,
+    List<Offer> offers,
+  ) {
     if (asked < _shown) return;
     _shown = asked;
     this.bookings = bookings;
     this.notices = notices;
+    this.offers = offers;
   }
 
   /// Brings the news without being asked. The next try covers a failed one.
@@ -164,17 +197,39 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setDocuments(
+    Vehicle vehicle, {
+    required DateTime? licenceEndsOn,
+    required DateTime? insuranceEndsOn,
+  }) async {
+    await repository.setDocuments(
+      vehicle,
+      licenceEndsOn: licenceEndsOn,
+      insuranceEndsOn: insuranceEndsOn,
+    );
+    vehicles = await repository.vehicles();
+    notifyListeners();
+  }
+
+  Future<void> setWantsOffers(bool wants) async {
+    await repository.setWantsOffers(wants);
+    customer = await repository.customer();
+    notifyListeners();
+  }
+
   Future<Booking> book({
     required Vehicle vehicle,
     required List<CarService> services,
     required Branch branch,
     required DateTime start,
+    Offer? offer,
   }) async {
     final booking = await repository.book(
       vehicle: vehicle,
       services: services,
       branch: branch,
       start: start,
+      offer: offer,
     );
     await reloadBookings();
     return booking;
@@ -190,6 +245,9 @@ class AppState extends ChangeNotifier {
     WorkItem item, {
     required bool approve,
   }) => _change(repository.decide(booking, item, approve: approve));
+
+  Future<void> confirmInspection(Booking booking, Inspection inspection) =>
+      _change(repository.confirmInspection(booking, inspection));
 
   Future<void> rate(Booking booking, int stars, String comment) =>
       _change(repository.rate(booking, stars, comment));
@@ -207,7 +265,7 @@ class AppState extends ChangeNotifier {
     if (unreadNotices == 0) return;
     await repository.markNoticesRead();
     final read = await repository.notices();
-    _show(++_asked, bookings, read);
+    _show(++_asked, bookings, read, offers);
     notifyListeners();
   }
 

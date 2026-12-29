@@ -66,6 +66,17 @@ extension FormatContext on BuildContext {
     _ => text(due.service),
   };
 
+  String damagePlace(DamagePlace place) => switch (place) {
+    DamagePlace.front => l10n.damageFront,
+    DamagePlace.back => l10n.damageBack,
+    DamagePlace.right => l10n.damageRight,
+    DamagePlace.left => l10n.damageLeft,
+    DamagePlace.roof => l10n.damageRoof,
+    DamagePlace.glass => l10n.damageGlass,
+    DamagePlace.wheels => l10n.damageWheels,
+    DamagePlace.interior => l10n.damageInterior,
+  };
+
   /// What to tell the customer when the server refused.
   String error(Object error) => switch (error) {
     ApiException(:final code) => switch (code) {
@@ -74,6 +85,8 @@ extension FormatContext on BuildContext {
       'offline' => l10n.errorOffline,
       'method_unavailable' || 'sign_in_not_ready' => l10n.methodUnavailable,
       'price_changed' => l10n.errorPriceChanged,
+      'offer_gone' => l10n.errorOfferGone,
+      'inspection_changed' => l10n.errorInspectionChanged,
       'car_already_booked' => l10n.errorCarBooked,
       'too_many_bookings' => l10n.errorTooManyBookings,
       'booking_closed' => l10n.errorBookingClosed,

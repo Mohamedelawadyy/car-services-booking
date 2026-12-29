@@ -55,13 +55,22 @@ class OtherContactNeeded extends SignInResult {
   final List<OtpMethod> methods;
 }
 
+/// Extras that a center can switch off, and that the app must know about.
+enum Feature { campaigns, documents }
+
 /// The contacts that are not known are null.
 class Customer {
-  const Customer({required this.name, this.phone, this.email});
+  const Customer({
+    required this.name,
+    this.phone,
+    this.email,
+    this.wantsOffers = false,
+  });
 
   final String name;
   final String? phone;
   final String? email;
+  final bool wantsOffers;
 }
 
 class CarModel {
@@ -88,6 +97,23 @@ class ServiceDue {
   final bool soon;
 }
 
+/// The maker wants the car back for a free repair.
+class Recall {
+  const Recall({
+    required this.id,
+    required this.title,
+    required this.body,
+    this.serviceId,
+  });
+
+  final String id;
+  final LocalizedText title;
+  final LocalizedText body;
+
+  /// What to book for it. Without one, the customer calls the center.
+  final String? serviceId;
+}
+
 class Vehicle {
   const Vehicle({
     required this.id,
@@ -99,6 +125,9 @@ class Vehicle {
     this.engineNumber,
     this.verified = false,
     this.due = const [],
+    this.recalls = const [],
+    this.licenceEndsOn,
+    this.insuranceEndsOn,
   });
 
   final String id;
@@ -114,6 +143,11 @@ class Vehicle {
 
   /// Nearest first.
   final List<ServiceDue> due;
+
+  /// Not repaired yet.
+  final List<Recall> recalls;
+  final DateTime? licenceEndsOn;
+  final DateTime? insuranceEndsOn;
 
   String get title => '${model.name} $year';
 }
@@ -164,6 +198,52 @@ class CarService {
 
   /// Egyptian pounds, with VAT.
   final num price;
+}
+
+/// A discount from the center, for one booking.
+class Offer {
+  const Offer({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.percent,
+    required this.endsAt,
+    this.serviceId,
+  });
+
+  final String id;
+  final LocalizedText title;
+  final LocalizedText body;
+  final int percent;
+  final DateTime endsAt;
+
+  /// Null covers every service of the booking.
+  final String? serviceId;
+
+  /// Counted like the server counts it: a half goes up.
+  num discountFor(Iterable<CarService> services) {
+    final cents = services
+        .where((s) => serviceId == null || s.id == serviceId)
+        .fold(0, (sum, s) => sum + _cents(s.price));
+    return (cents * percent + 50) ~/ 100 / 100;
+  }
+}
+
+/// The price of a new booking.
+num priceOf(Iterable<CarService> services, [Offer? offer]) {
+  final cents = services.fold(0, (sum, s) => sum + _cents(s.price));
+  return (cents - _cents(offer?.discountFor(services) ?? 0)) / 100;
+}
+
+/// Whole numbers add up exactly.
+int _cents(num pounds) => (pounds * 100).round();
+
+/// The offer that a booking was made with.
+class BookedOffer {
+  const BookedOffer({required this.title, required this.discount});
+
+  final LocalizedText title;
+  final num discount;
 }
 
 /// Minutes from midnight. Weekdays follow [DateTime.weekday].
@@ -237,6 +317,7 @@ class WorkItem {
     this.quantity = 1,
     this.reason = '',
     this.warrantyEndsOn,
+    this.photos = const [],
   });
 
   final String id;
@@ -249,6 +330,7 @@ class WorkItem {
   /// What the technician wrote.
   final String reason;
   final DateTime? warrantyEndsOn;
+  final List<WorkPhoto> photos;
 
   WorkItem withApproval(Approval approval) => WorkItem(
     id: id,
@@ -259,6 +341,7 @@ class WorkItem {
     quantity: quantity,
     reason: reason,
     warrantyEndsOn: warrantyEndsOn,
+    photos: photos,
   );
 }
 
@@ -267,6 +350,30 @@ class WorkPhoto {
 
   final String id;
   final String caption;
+}
+
+enum DamagePlace { front, back, right, left, roof, glass, wheels, interior }
+
+/// How the car was when the center took it in.
+class Inspection {
+  const Inspection({
+    required this.fuel,
+    required this.recordedAt,
+    this.damages = const [],
+    this.belongings = '',
+    this.photos = const [],
+    this.confirmedAt,
+  });
+
+  /// In eighths of a tank.
+  final int fuel;
+  final List<({DamagePlace place, String note})> damages;
+  final String belongings;
+  final List<WorkPhoto> photos;
+
+  /// Sent back when confirming, so nobody confirms what they did not see.
+  final DateTime recordedAt;
+  final DateTime? confirmedAt;
 }
 
 class Booking {
@@ -280,6 +387,8 @@ class Booking {
     required this.status,
     required this.expectedTotal,
     this.canChange = false,
+    this.offer,
+    this.inspection,
     this.items = const [],
     this.photos = const [],
     this.invoiceId,
@@ -294,12 +403,16 @@ class Booking {
   final DateTime start;
   final BookingStatus status;
 
-  /// The price fixed when the booking was made. Later price changes in the
+  /// The price fixed when the booking was made, after the offer. Later price changes in the
   /// dashboard do not affect it.
   final num expectedTotal;
 
   /// The customer can still move or cancel the booking.
   final bool canChange;
+  final BookedOffer? offer;
+
+  /// Null until the center records it, which not every center does.
+  final Inspection? inspection;
 
   /// Empty until the car arrives.
   final List<WorkItem> items;
@@ -314,14 +427,21 @@ class Booking {
   num get total => items.isEmpty
       ? expectedTotal
       : items
-            .where((i) => i.approval.isAgreed)
-            .fold(0, (sum, item) => sum + item.total);
+                .where((i) => i.approval.isAgreed)
+                .fold<num>(0, (sum, item) => sum + item.total) -
+            (offer?.discount ?? 0);
+
+  /// The car went home without some of what it needs.
+  bool get hasDeclinedWork =>
+      status == BookingStatus.delivered &&
+      items.any((i) => i.approval == Approval.rejected);
 
   bool get canRate => status == BookingStatus.delivered && stars == null;
 
   Booking copyWith({
     DateTime? start,
     BookingStatus? status,
+    Inspection? inspection,
     List<WorkItem>? items,
     String? invoiceId,
     int? stars,
@@ -335,6 +455,8 @@ class Booking {
     status: status ?? this.status,
     expectedTotal: expectedTotal,
     canChange: (status ?? this.status) == BookingStatus.confirmed,
+    offer: offer,
+    inspection: inspection ?? this.inspection,
     items: items ?? this.items,
     photos: photos,
     invoiceId: invoiceId ?? this.invoiceId,
@@ -486,6 +608,12 @@ enum NoticeKind {
   invoiceIssued,
   ticketReply,
   serviceDue,
+  checkIn,
+  declinedWork,
+  campaign,
+  recall,
+  licenceEnds,
+  insuranceEnds,
 }
 
 class Notice {
@@ -496,6 +624,9 @@ class Notice {
     this.number = '',
     this.start,
     this.service,
+    this.serviceId,
+    this.title,
+    this.body,
     this.targetId,
   });
 
@@ -503,10 +634,19 @@ class Notice {
   final DateTime at;
   final bool read;
 
-  /// Of the booking, the invoice or the complaint.
+  /// Of the booking, the invoice or the complaint, or the car's plate.
   final String number;
+
+  /// The day or the time that the notice is about.
   final DateTime? start;
   final LocalizedText? service;
+
+  /// What a campaign suggests to book.
+  final String? serviceId;
+
+  /// Written by the center.
+  final LocalizedText? title;
+  final LocalizedText? body;
 
   /// The id of what the notice is about.
   final String? targetId;

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/models.dart';
 import '../format.dart';
 import '../widgets/common.dart';
 import 'branches_page.dart';
@@ -87,6 +88,15 @@ class AccountPage extends StatelessWidget {
                   : const Locale('ar'),
             ),
           ),
+          if (state.features.contains(Feature.campaigns))
+            SwitchListTile(
+              secondary: const Icon(Icons.local_offer_outlined),
+              title: Text(l10n.marketingTitle),
+              subtitle: Text(l10n.marketingBody),
+              value: state.customer.wantsOffers,
+              onChanged: (wants) =>
+                  attempt(context, () => state.setWantsOffers(wants)),
+            ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout),

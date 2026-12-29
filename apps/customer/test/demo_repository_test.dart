@@ -72,4 +72,29 @@ void main() {
     expect(approved.total, booking.total + waiting.pending.single.total);
     expect(repository.advanceNextBooking()!.status, BookingStatus.ready);
   });
+
+  test('an offer takes its share off, and a half piaster goes up', () async {
+    CarService service(String id, num price) => CarService(
+      id: id,
+      kind: ServiceKind.oil,
+      name: const LocalizedText('', ''),
+      description: const LocalizedText('', ''),
+      duration: Duration.zero,
+      price: price,
+    );
+    Offer offer(int percent, [String? serviceId]) => Offer(
+      id: 'o',
+      title: const LocalizedText('', ''),
+      body: const LocalizedText('', ''),
+      percent: percent,
+      endsAt: now,
+      serviceId: serviceId,
+    );
+    final chosen = [service('a', 33.3), service('b', 0.2)];
+    expect(offer(15, 'a').discountFor(chosen), 5);
+    expect(priceOf(chosen, offer(15, 'a')), 28.5);
+    expect(offer(10).discountFor(chosen), 3.35);
+    expect(offer(10, 'c').discountFor(chosen), 0);
+    expect(priceOf(chosen), 33.5);
+  });
 }

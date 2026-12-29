@@ -9,13 +9,27 @@ import 'bookings_page.dart';
 import 'cars_page.dart';
 import 'slot_picker.dart';
 
+/// Starts a booking, with what is already known filled in.
+Future<void> openBooking(
+  BuildContext context, {
+  CarService? service,
+  Vehicle? vehicle,
+}) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(
+    builder: (_) =>
+        BookingFlow(initialService: service, initialVehicle: vehicle),
+  ),
+);
+
 enum _Step { car, services, branch, time, review }
 
 /// Books a visit in five short steps.
 class BookingFlow extends StatefulWidget {
-  const BookingFlow({this.initialService, super.key});
+  const BookingFlow({this.initialService, this.initialVehicle, super.key});
 
   final CarService? initialService;
+  final Vehicle? initialVehicle;
 
   @override
   State<BookingFlow> createState() => _BookingFlowState();
@@ -36,7 +50,9 @@ class _BookingFlowState extends State<BookingFlow> {
   void initState() {
     super.initState();
     final vehicles = AppScope.read(context).vehicles;
-    if (vehicles.length == 1) _vehicle = vehicles.single;
+    _vehicle =
+        widget.initialVehicle ??
+        (vehicles.length == 1 ? vehicles.single : null);
   }
 
   /// Prices for this car and, once it is chosen, this branch.
@@ -94,6 +110,7 @@ class _BookingFlowState extends State<BookingFlow> {
         services: _chosen,
         branch: _branch!,
         start: _start!,
+        offer: state.bestOffer(_chosen),
       );
       if (!mounted) return;
       showMessage(context, l10n.bookingDone);
@@ -115,6 +132,8 @@ class _BookingFlowState extends State<BookingFlow> {
         case ApiException(code: 'price_changed'):
           // Going on from the branch fetches the new price.
           _step = _Step.branch;
+        case ApiException(code: 'offer_gone'):
+          await state.catchUp();
       }
     }
   }
@@ -234,11 +253,15 @@ class _BookingFlowState extends State<BookingFlow> {
         selected: _start,
         onSelected: (start) => setState(() => _start = start),
       ),
-      _Step.review => _buildReview(context, _chosen),
+      _Step.review => _buildReview(context, _chosen, state.bestOffer(_chosen)),
     };
   }
 
-  Widget _buildReview(BuildContext context, List<CarService> services) {
+  Widget _buildReview(
+    BuildContext context,
+    List<CarService> services,
+    Offer? offer,
+  ) {
     final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,10 +294,15 @@ class _BookingFlowState extends State<BookingFlow> {
                     label: context.text(service.name),
                     amount: service.price,
                   ),
+                if (offer != null)
+                  PriceLine(
+                    label: context.text(offer.title),
+                    amount: -offer.discountFor(services),
+                  ),
                 const SizedBox(height: 8),
                 PriceLine(
                   label: l10n.estimatedTotal,
-                  amount: services.fold(0, (sum, s) => sum + s.price),
+                  amount: priceOf(services, offer),
                   strong: true,
                 ),
               ],

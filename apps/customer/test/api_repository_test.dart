@@ -100,4 +100,169 @@ void main() {
     expect(settings.fallback, isNull);
     expect(settings.codeLength, 6);
   });
+
+  /// Answers each path with its body, and keeps what was sent.
+  (ApiRepository, List<(String, Object?)>) answering(Map<String, Object> on) {
+    final sent = <(String, Object?)>[];
+    final client = ApiClient(
+      baseUrl: Uri.parse('https://x.test/v1/'),
+      store: MemoryStore(),
+      client: MockClient((request) async {
+        final path = request.url.path.replaceFirst('/v1/', '');
+        if (request.body.isNotEmpty) {
+          sent.add(('${request.method} $path', jsonDecode(request.body)));
+        }
+        return json(on[path] ?? {});
+      }),
+    );
+    return (ApiRepository(client), sent);
+  }
+
+  final vehicle = {
+    'id': 'v1',
+    'model': {'id': 'm1', 'make': 'Demo', 'name': 'SUV'},
+    'year': 2024,
+    'plate': 'س ط ر 1',
+    'odometer': 100,
+    'chassisNumber': 'X',
+    'engineNumber': null,
+    'verified': true,
+    'licenceEndsOn': '2027-01-18',
+    'insuranceEndsOn': null,
+    'recalls': [
+      {
+        'id': 'r1',
+        'titleAr': 'ا',
+        'titleEn': 'Airbag',
+        'bodyAr': 'ا',
+        'bodyEn': 'Free',
+        'serviceId': null,
+      },
+    ],
+  };
+
+  test('reads recalls and dates of a car, and saves the dates', () async {
+    final (repository, sent) = answering({
+      'me/vehicles': [vehicle],
+      'config': {
+        'features': ['check_in', 'documents'],
+      },
+    });
+    final car = (await repository.vehicles()).single;
+    expect(car.recalls.single.title.en, 'Airbag');
+    expect(car.licenceEndsOn, DateTime(2027, 1, 18));
+    expect(await repository.features(), {Feature.documents});
+    await repository.setDocuments(
+      car,
+      licenceEndsOn: null,
+      insuranceEndsOn: DateTime(2027, 2, 3),
+    );
+    expect(sent.single.$2, {
+      'licenceEndsOn': null,
+      'insuranceEndsOn': '2027-02-03',
+    });
+  });
+
+  test('a visit under an offer, with the car as it came in', () async {
+    final (repository, sent) = answering({
+      'me/bookings': [
+        {
+          'id': 'b1',
+          'number': 1001,
+          'status': 'IN_SERVICE',
+          'startsAt': '2026-12-29T10:00:00.000Z',
+          'expectedTotal': 1080,
+          'canChange': false,
+          'offer': {
+            'titleAr': 'ا',
+            'titleEn': 'Winter',
+            'percent': 10,
+            'discount': 120,
+          },
+          'branch': {'id': 'br', 'nameAr': 'ا', 'nameEn': 'A'},
+          'vehicle': vehicle,
+          'services': <Object>[],
+          'visit': {
+            'items': [
+              {
+                'id': 'i1',
+                'kind': 'SERVICE',
+                'nameAr': 'ا',
+                'nameEn': 'Oil',
+                'total': 1200,
+                'approval': 'INCLUDED',
+                'quantity': 1,
+                'photos': [
+                  {'id': 'p1', 'caption': 'Worn'},
+                ],
+              },
+            ],
+            'photos': <Object>[],
+            'invoiceId': null,
+            'stars': null,
+            'inspection': {
+              'fuel': 5,
+              'damages': [
+                {'place': 'BACK', 'note': 'Scratch'},
+              ],
+              'belongings': '',
+              'recordedAt': '2026-12-29T10:05:00.123Z',
+              'confirmedAt': null,
+              'confirmedHere': false,
+              'photos': <Object>[],
+            },
+          },
+        },
+      ],
+    });
+    final booking = (await repository.bookings()).single;
+    expect(booking.total, 1080);
+    expect(booking.items.single.photos.single.caption, 'Worn');
+    final inspection = booking.inspection!;
+    expect(inspection.damages.single.place, DamagePlace.back);
+    await repository.confirmInspection(booking, inspection);
+    final (path, body) = sent.single;
+    expect(path, 'POST me/bookings/b1/inspection/confirm');
+    expect(body, {'recordedAt': '2026-12-29T10:05:00.123Z'});
+  });
+
+  test('reads what a campaign, a recall and a reminder say', () async {
+    Map<String, Object> notice(String kind, Map<String, Object?> data) => {
+      'kind': kind,
+      'createdAt': '2026-12-29T10:00:00.000Z',
+      'read': false,
+      'data': data,
+    };
+    final (repository, _) = answering({
+      'me/notifications': [
+        notice('CAMPAIGN', {
+          'titleAr': 'ا',
+          'titleEn': 'Winter',
+          'bodyAr': 'ا',
+          'bodyEn': '10% off',
+          'serviceId': 's1',
+          'offerPercent': 10,
+          'offerEndsAt': null,
+        }),
+        notice('DECLINED_WORK', {
+          'bookingId': 'b1',
+          'plate': 'P',
+          'itemsAr': 'ا',
+          'itemsEn': 'Brake pads',
+        }),
+        notice('DOCUMENT_ENDS', {
+          'vehicleId': 'v1',
+          'plate': 'P',
+          'document': 'INSURANCE',
+          'endsOn': '2027-01-18',
+        }),
+        notice('FROM_A_NEWER_SERVER', {}),
+      ],
+    });
+    final [campaign, declined, ends] = await repository.notices();
+    expect((campaign.body!.en, campaign.serviceId), ('10% off', 's1'));
+    expect((declined.number, declined.title!.en), ('P', 'Brake pads'));
+    expect(ends.kind, NoticeKind.insuranceEnds);
+    expect((ends.targetId, ends.start), ('v1', DateTime(2027, 1, 18)));
+  });
 }

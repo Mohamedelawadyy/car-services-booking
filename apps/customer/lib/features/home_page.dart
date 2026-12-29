@@ -11,6 +11,7 @@ import 'booking_flow.dart';
 import 'bookings_page.dart';
 import 'branches_page.dart';
 import 'cars_page.dart';
+import 'home_news.dart';
 import 'notices_page.dart';
 
 void _open(BuildContext context, Widget page) =>
@@ -131,7 +132,7 @@ class _HeroHome extends StatelessWidget {
                         backgroundColor: colors.secondary,
                         foregroundColor: colors.onSecondary,
                       ),
-                      onPressed: () => _open(context, const BookingFlow()),
+                      onPressed: () => openBooking(context),
                       child: Text(context.l10n.bookNow),
                     ),
                   ],
@@ -145,6 +146,7 @@ class _HeroHome extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const HomeNews(),
               if (next != null) ...[
                 SectionTitle(context.l10n.nextBooking),
                 BookingCard(booking: next),
@@ -152,8 +154,7 @@ class _HeroHome extends StatelessWidget {
               SectionTitle(context.l10n.ourServices),
               ServiceList(
                 services: state.services,
-                onTap: (service) =>
-                    _open(context, BookingFlow(initialService: service)),
+                onTap: (service) => openBooking(context, service: service),
               ),
             ],
           ),
@@ -269,7 +270,7 @@ class _TilesHome extends StatelessWidget {
                 icon: Icons.calendar_month,
                 label: l10n.bookNow,
                 emphasized: true,
-                onTap: () => _open(context, const BookingFlow()),
+                onTap: () => openBooking(context),
               ),
               _Tile(
                 icon: Icons.directions_car,
@@ -321,11 +322,11 @@ class _TilesHome extends StatelessWidget {
               ),
             ),
           ],
+          const HomeNews(),
           SectionTitle(l10n.ourServices),
           ServiceList(
             services: state.services,
-            onTap: (service) =>
-                _open(context, BookingFlow(initialService: service)),
+            onTap: (service) => openBooking(context, service: service),
           ),
         ],
       ),

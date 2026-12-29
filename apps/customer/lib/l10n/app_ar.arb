@@ -429,5 +429,133 @@
   "errorContactUsed": "البيانات دي مستخدمة في حساب تاني",
   "errorAnswered": "البند ده اترد عليه خلاص",
   "errorPhoto": "ابعت صورة JPG أو PNG أصغر من 10 ميجا",
-  "serviceDueNow": "الصيانة مستحقة دلوقتي"
+  "serviceDueNow": "الصيانة مستحقة دلوقتي",
+  "offersTitle": "عروض ليك",
+  "offerPercent": "خصم {percent}%",
+  "@offerPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "offerUntil": "احجز لحد {day}",
+  "@offerUntil": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "recallTitle": "الشركة طلبت عربيتك لإصلاح: {title}",
+  "@recallTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "recallFree": "الإصلاح مجاني",
+  "recallCall": "كلم الفرع عشان تحدد ميعاد",
+  "recallBook": "احجز الإصلاح",
+  "marketingTitle": "ابعتولي العروض والخصومات",
+  "marketingBody": "تقدر توقفها في أي وقت",
+  "inspectionTitle": "حالة العربية وقت الاستلام",
+  "inspectionAsk": "راجعها وأكدها. لو في حاجة غلط أو ناقصة، قول للاستقبال",
+  "fuelLevel": "البنزين",
+  "fuelOf": "{count} من 8",
+  "@fuelOf": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "damagesNone": "مفيش خبطات ولا خدوش",
+  "belongings": "حاجات سبتها جوه: {list}",
+  "@belongings": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "inspectionConfirm": "تمام، دي حالة عربيتي",
+  "inspectionConfirmed": "اتأكدت يوم {day}",
+  "@inspectionConfirmed": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "damageFront": "قدام",
+  "damageBack": "ورا",
+  "damageRight": "الجنب اليمين",
+  "damageLeft": "الجنب الشمال",
+  "damageRoof": "السقف",
+  "damageGlass": "الإزاز",
+  "damageWheels": "الجنوط والكاوتش",
+  "damageInterior": "من جوه",
+  "documents": "الرخصة والتأمين",
+  "documentsNote": "هنفكرك قبلها بشهر وقبلها بأسبوع",
+  "licenceEnds": "الرخصة بتخلص",
+  "insuranceEnds": "التأمين بيخلص",
+  "addDate": "ضيف التاريخ",
+  "clearDate": "امسح التاريخ",
+  "invoicePdf": "الفاتورة PDF",
+  "noticeCheckIn": "راجع حالة عربيتك وقت الاستلام وأكدها، حجز رقم {number}",
+  "@noticeCheckIn": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeDeclined": "{plate} لسه محتاجة: {items}",
+  "@noticeDeclined": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      },
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeRecall": "الشركة طلبت عربيتك {plate} لإصلاح مجاني: {title}",
+  "@noticeRecall": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeLicence": "رخصة {plate} بتخلص {day}",
+  "@noticeLicence": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeInsurance": "تأمين {plate} بيخلص {day}",
+  "@noticeInsurance": {
+    "placeholders": {
+      "plate": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "errorOfferGone": "العرض ده خلص أو اتستخدم. راجع السعر وأكد تاني",
+  "errorInspectionChanged": "المركز عدل البيانات. راجعها تاني"
 }

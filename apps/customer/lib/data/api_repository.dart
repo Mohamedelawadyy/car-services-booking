@@ -39,6 +39,15 @@ class ApiRepository implements CarServiceRepository {
   }
 
   @override
+  Future<Set<Feature>> features() async {
+    final names = (await _api.get('config'))['features'] as List;
+    return {
+      for (final MapEntry(:key, :value) in _featureNames.entries)
+        if (names.contains(key)) value,
+    };
+  }
+
+  @override
   Future<void> sendCode(OtpMethod method, String identifier) async {
     final sent = await _api.post('auth/code', {
       'target': identifier,
@@ -103,12 +112,17 @@ class ApiRepository implements CarServiceRepository {
       name: json['name'] as String? ?? '',
       phone: json['phone'] as String?,
       email: json['email'] as String?,
+      wantsOffers: json['marketing'] as bool,
     );
   }
 
   @override
   Future<void> setLanguage(String languageCode) =>
       _api.patch('me', {'language': languageCode.toUpperCase()});
+
+  @override
+  Future<void> setWantsOffers(bool wants) =>
+      _api.patch('me', {'marketing': wants});
 
   @override
   Future<void> deleteAccount() async {
@@ -139,6 +153,16 @@ class ApiRepository implements CarServiceRepository {
   @override
   Future<void> removeVehicle(Vehicle vehicle) =>
       _api.delete('me/vehicles/${vehicle.id}');
+
+  @override
+  Future<void> setDocuments(
+    Vehicle vehicle, {
+    required DateTime? licenceEndsOn,
+    required DateTime? insuranceEndsOn,
+  }) => _api.put('me/vehicles/${vehicle.id}/documents', {
+    'licenceEndsOn': licenceEndsOn == null ? null : _day(licenceEndsOn),
+    'insuranceEndsOn': insuranceEndsOn == null ? null : _day(insuranceEndsOn),
+  });
 
   @override
   Future<CarHistory> history(Vehicle vehicle) async {
@@ -199,6 +223,19 @@ class ApiRepository implements CarServiceRepository {
   );
 
   @override
+  Future<List<Offer>> offers() async => _list(
+    await _api.get('me/offers'),
+    (offer) => Offer(
+      id: offer['id'] as String,
+      title: _name(offer, 'title'),
+      body: _name(offer, 'body'),
+      percent: offer['percent'] as int,
+      serviceId: offer['serviceId'] as String?,
+      endsAt: _time(offer['endsAt']),
+    ),
+  );
+
+  @override
   Future<List<Booking>> bookings() async =>
       _list(await _api.get('me/bookings'), _booking);
 
@@ -208,13 +245,15 @@ class ApiRepository implements CarServiceRepository {
     required List<CarService> services,
     required Branch branch,
     required DateTime start,
+    Offer? offer,
   }) async => _booking(
     await _api.post('me/bookings', {
       'vehicleId': vehicle.id,
       'branchId': branch.id,
       'serviceIds': [for (final service in services) service.id],
       'startsAt': start.toUtc().toIso8601String(),
-      'expectedTotal': services.fold<num>(0, (sum, s) => sum + s.price),
+      'expectedTotal': priceOf(services, offer),
+      'offerId': ?offer?.id,
     }),
   );
 
@@ -238,6 +277,12 @@ class ApiRepository implements CarServiceRepository {
       {'itemId': item.id, 'approve': approve},
     ],
   });
+
+  @override
+  Future<void> confirmInspection(Booking booking, Inspection inspection) =>
+      _api.post('me/bookings/${booking.id}/inspection/confirm', {
+        'recordedAt': inspection.recordedAt.toUtc().toIso8601String(),
+      });
 
   @override
   Future<void> rate(Booking booking, int stars, String comment) => _api.post(
@@ -279,6 +324,9 @@ class ApiRepository implements CarServiceRepository {
       vatAmount: vat?['amount'] as num? ?? 0,
     );
   }
+
+  @override
+  Future<Uint8List> invoicePdf(String id) => _api.bytes('me/invoices/$id/pdf');
 
   @override
   Future<List<Ticket>> tickets() async =>
@@ -343,6 +391,11 @@ List<OtpMethod> _methods(List<dynamic> names) => [
       if (value == name && key != OtpMethod.sms) key,
 ];
 
+const _featureNames = {
+  'campaigns': Feature.campaigns,
+  'documents': Feature.documents,
+};
+
 const _serviceKinds = {
   'PERIODIC': ServiceKind.periodic,
   'OIL': ServiceKind.oil,
@@ -380,6 +433,11 @@ const _noticeKinds = {
   'INVOICE_ISSUED': NoticeKind.invoiceIssued,
   'TICKET_REPLY': NoticeKind.ticketReply,
   'SERVICE_DUE': NoticeKind.serviceDue,
+  'CHECK_IN': NoticeKind.checkIn,
+  'DECLINED_WORK': NoticeKind.declinedWork,
+  'CAMPAIGN': NoticeKind.campaign,
+  'RECALL': NoticeKind.recall,
+  'DOCUMENT_ENDS': NoticeKind.licenceEnds,
 };
 
 List<T> _list<T>(dynamic rows, T Function(Json) read) => [
@@ -392,6 +450,9 @@ LocalizedText _name(Json json, [String field = 'name']) => LocalizedText(
 );
 
 DateTime _time(dynamic value) => DateTime.parse(value as String).toLocal();
+
+DateTime? _dayOrNull(dynamic value) =>
+    value == null ? null : DateTime.parse(value as String);
 
 String _day(DateTime day) => day.toIso8601String().substring(0, 10);
 
@@ -412,17 +473,25 @@ Vehicle _vehicle(dynamic json) => Vehicle(
     json['due'] ?? const <Json>[],
     _due,
   ).where((due) => due.atKm != null || due.onDay != null).toList(),
+  recalls: _list(
+    json['recalls'] ?? const <Json>[],
+    (recall) => Recall(
+      id: recall['id'] as String,
+      title: _name(recall, 'title'),
+      body: _name(recall, 'body'),
+      serviceId: recall['serviceId'] as String?,
+    ),
+  ),
+  licenceEndsOn: _dayOrNull(json['licenceEndsOn']),
+  insuranceEndsOn: _dayOrNull(json['insuranceEndsOn']),
 );
 
-ServiceDue _due(Json json) {
-  final day = json['onDay'] as String?;
-  return ServiceDue(
-    service: _name(json),
-    soon: json['soon'] as bool,
-    atKm: json['atOdometer'] as int?,
-    onDay: day == null ? null : DateTime.parse(day),
-  );
-}
+ServiceDue _due(Json json) => ServiceDue(
+  service: _name(json),
+  soon: json['soon'] as bool,
+  atKm: json['atOdometer'] as int?,
+  onDay: _dayOrNull(json['onDay']),
+);
 
 CarService _service(Json json) => CarService(
   id: json['id'] as String,
@@ -451,6 +520,8 @@ Branch _branch(Json json) => Branch(
 
 Booking _booking(dynamic json) {
   final visit = json['visit'] as Json?;
+  final offer = json['offer'] as Json?;
+  final inspection = visit?['inspection'] as Json?;
   return Booking(
     id: json['id'] as String,
     number: json['number'] as int,
@@ -461,37 +532,58 @@ Booking _booking(dynamic json) {
     status: _statuses[json['status']]!,
     expectedTotal: json['expectedTotal'] as num,
     canChange: json['canChange'] as bool,
-    items: visit == null ? const [] : _list(visit['items'], _workItem),
-    photos: visit == null
-        ? const []
-        : _list(
-            visit['photos'],
-            (p) => WorkPhoto(
-              id: p['id'] as String,
-              caption: p['caption'] as String,
-            ),
+    offer: offer == null
+        ? null
+        : BookedOffer(
+            title: _name(offer, 'title'),
+            discount: offer['discount'] as num,
           ),
+    inspection: inspection == null ? null : _inspection(inspection),
+    items: visit == null ? const [] : _list(visit['items'], _workItem),
+    photos: _photos(visit?['photos']),
     invoiceId: visit?['invoiceId'] as String?,
     stars: visit?['stars'] as int?,
   );
 }
 
-WorkItem _workItem(Json json) {
-  final warranty = json['warrantyEndsOn'] as String?;
-  return WorkItem(
-    id: json['id'] as String? ?? '',
-    kind: ItemKind.values.byName((json['kind'] as String).toLowerCase()),
-    name: _name(json),
-    total: json['total'] as num,
-    // Lines of an invoice have no approval: all of them were agreed on.
-    approval: Approval.values.byName(
-      (json['approval'] as String? ?? 'INCLUDED').toLowerCase(),
+/// Invoices list their lines without photos.
+List<WorkPhoto> _photos(dynamic rows) => _list(
+  rows ?? const <Json>[],
+  (p) => WorkPhoto(id: p['id'] as String, caption: p['caption'] as String),
+);
+
+Inspection _inspection(Json json) {
+  final confirmedAt = json['confirmedAt'];
+  return Inspection(
+    fuel: json['fuel'] as int,
+    damages: _list(
+      json['damages'],
+      (d) => (
+        place: DamagePlace.values.byName((d['place'] as String).toLowerCase()),
+        note: d['note'] as String,
+      ),
     ),
-    quantity: json['quantity'] as int,
-    reason: json['reason'] as String? ?? '',
-    warrantyEndsOn: warranty == null ? null : DateTime.parse(warranty),
+    belongings: json['belongings'] as String,
+    photos: _photos(json['photos']),
+    recordedAt: _time(json['recordedAt']),
+    confirmedAt: confirmedAt == null ? null : _time(confirmedAt),
   );
 }
+
+WorkItem _workItem(Json json) => WorkItem(
+  id: json['id'] as String? ?? '',
+  kind: ItemKind.values.byName((json['kind'] as String).toLowerCase()),
+  name: _name(json),
+  total: json['total'] as num,
+  // Lines of an invoice have no approval: all of them were agreed on.
+  approval: Approval.values.byName(
+    (json['approval'] as String? ?? 'INCLUDED').toLowerCase(),
+  ),
+  quantity: json['quantity'] as int,
+  reason: json['reason'] as String? ?? '',
+  warrantyEndsOn: _dayOrNull(json['warrantyEndsOn']),
+  photos: _photos(json['photos']),
+);
 
 InvoiceSummary _invoiceSummary(Json json) => InvoiceSummary(
   id: json['id'] as String,
@@ -524,14 +616,22 @@ Ticket _ticket(dynamic json) => Ticket(
 
 Notice _notice(NoticeKind kind, Json json) {
   final data = json['data'] as Json;
-  final start = data['startsAt'] as String?;
+  final start = (data['startsAt'] ?? data['endsOn']) as String?;
   return Notice(
-    kind: kind,
+    // One kind on the server, with two texts here.
+    kind: data['document'] == 'INSURANCE' ? NoticeKind.insuranceEnds : kind,
     at: _time(json['createdAt']),
     read: json['read'] as bool,
     number: '${data['number'] ?? data['plate'] ?? ''}',
     start: start == null ? null : _time(start),
     service: data['serviceAr'] == null ? null : _name(data, 'service'),
+    serviceId: data['serviceId'] as String?,
+    title: data['titleAr'] != null
+        ? _name(data, 'title')
+        : data['itemsAr'] != null
+        ? _name(data, 'items')
+        : null,
+    body: data['bodyAr'] == null ? null : _name(data, 'body'),
     targetId:
         (data['bookingId'] ??
                 data['invoiceId'] ??
