@@ -861,3 +861,47 @@ dialog::backdrop {
   gap: 18px;
   align-items: start;
 }
+
+/* Optional parts */
+.check.option {
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.check.option b,
+.check.option .mute {
+  display: block;
+}
+.photos.few {
+  grid-template-columns: repeat(auto-fill, 110px);
+  margin-top: 6px;
+}
+.photos.few img {
+  height: 84px;
+}
+.photos > div > span {
+  display: block;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 12px 28px;
+}
+.filters fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.filters legend {
+  font-weight: 700;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.choices {
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid #aab0bd;
+  border-radius: var(--rb);
+  padding: 8px 12px;
+}

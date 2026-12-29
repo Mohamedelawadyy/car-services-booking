@@ -27,8 +27,8 @@ const km = (value: number | null) => (value === null ? '' : `${value.toLocaleStr
 
 /** One car: its numbers, every engine it had, and all the work done on it. */
 export function Car({ vehicle, onChanged }: { vehicle: FullVehicle; onChanged: () => void }) {
-  const { canSomewhere } = useSession();
-  const [dialog, setDialog] = useState<'engine' | 'correct' | 'transfer' | null>(null);
+  const { canSomewhere, isOn } = useSession();
+  const [dialog, setDialog] = useState<'engine' | 'correct' | 'transfer' | 'papers' | null>(null);
   const history = useApi<History>(`/vehicles/${vehicle.id}/history`);
   const done = () => {
     setDialog(null);
@@ -101,8 +101,17 @@ export function Car({ vehicle, onChanged }: { vehicle: FullVehicle; onChanged: (
               ['الشاسيه', <Code key="c">{vehicle.chassisNumber}</Code>],
               ['الموتور', <Code key="e">{vehicle.engineNumber}</Code>],
               ['العداد', km(vehicle.odometer)],
+              ['الرخصة لحد', vehicle.licenceEndsOn && formatDate(vehicle.licenceEndsOn)],
+              ['التأمين لحد', vehicle.insuranceEndsOn && formatDate(vehicle.insuranceEndsOn)],
             ]}
           />
+          {isOn('documents') && canSomewhere('bookings.manage') && (
+            <div>
+              <button type="button" className="btn o s" onClick={() => setDialog('papers')}>
+                الرخصة والتأمين
+              </button>
+            </div>
+          )}
           {canSomewhere('vehicles.change_identity') && (
             <div className="row">
               <button type="button" className="btn o s" onClick={() => setDialog('engine')}>
@@ -187,6 +196,36 @@ export function Car({ vehicle, onChanged }: { vehicle: FullVehicle; onChanged: (
                 max={localDay()}
                 defaultValue={localDay()}
                 required
+              />
+            </div>
+          </Form>
+        </Dialog>
+      )}
+      {dialog === 'papers' && (
+        <Dialog title="الرخصة والتأمين" onClose={() => setDialog(null)}>
+          <p>العميل بيوصله تنبيه قبل كل تاريخ بشهر وبأسبوع.</p>
+          <Form
+            submit="حفظ"
+            onSubmit={async (fields) => {
+              await api.put(`/vehicles/${vehicle.id}/documents`, {
+                licenceEndsOn: fields.text('licence') || null,
+                insuranceEndsOn: fields.text('insurance') || null,
+              });
+              done();
+            }}
+          >
+            <div className="row">
+              <Field
+                label="الرخصة بتنتهي يوم"
+                name="licence"
+                type="date"
+                defaultValue={vehicle.licenceEndsOn ?? ''}
+              />
+              <Field
+                label="التأمين بينتهي يوم"
+                name="insurance"
+                type="date"
+                defaultValue={vehicle.insuranceEndsOn ?? ''}
               />
             </div>
           </Form>

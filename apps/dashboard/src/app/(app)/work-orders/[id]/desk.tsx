@@ -19,6 +19,16 @@ export function Desk({ order, update, can }: OrderProps & { can: (p: Permission)
   return (
     <section className="card stack">
       <h2>الحساب والتسليم</h2>
+      {order.offer && (
+        <div className="sum">
+          <span>
+            عرض {order.offer.titleAr} ({order.offer.percent}%)
+          </span>
+          <b>
+            <Money value={-order.offer.discount} />
+          </b>
+        </div>
+      )}
       <div className="sum">
         <span>الإجمالي</span>
         <b>
@@ -74,7 +84,13 @@ export function Desk({ order, update, can }: OrderProps & { can: (p: Permission)
             }}
           >
             {can('invoices.discount') && (
-              <NumberField label="خصم (ج.م)" name="discount" decimal placeholder="0" />
+              <NumberField
+                help={order.offer ? 'خصم العرض بيتشال لوحده، فما تكتبوش هنا.' : undefined}
+                label="خصم (ج.م)"
+                name="discount"
+                decimal
+                placeholder="0"
+              />
             )}
           </Form>
         </Dialog>

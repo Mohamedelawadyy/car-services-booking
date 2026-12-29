@@ -5,15 +5,29 @@ import { api, query } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useSession } from '@/lib/session-context';
 import { itemKind } from '@/lib/texts';
-import type { History, ItemKind, Named, Part, Service } from '@/lib/types';
+import type { History, ItemKind, Named, Part, Service, WorkOrder } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
-import { Area, Code, Dialog, Field, Form, Money, NumberField, Select, Tabs } from '@/ui/kit';
+import {
+  Area,
+  Code,
+  Dialog,
+  Field,
+  Form,
+  Money,
+  NumberField,
+  Select,
+  Tabs,
+  useToast,
+} from '@/ui/kit';
+import { PhotoPicker, photoForm } from '@/ui/photo-button';
 import { PartPicker } from '@/ui/part-picker';
 import type { OrderProps } from './page';
 
 /** Extra work. The customer is asked before anything is done. */
 export function AddItem({ order, update, onClose }: OrderProps & { onClose: () => void }) {
-  const { canSomewhere } = useSession();
+  const { canSomewhere, isOn } = useSession();
+  const [photo, setPhoto] = useState<File | null>(null);
+  const toast = useToast();
   const [kind, setKind] = useState<ItemKind>('PART');
   const [part, setPart] = useState<Part | null>(null);
   const services = useApi<Service[]>(
@@ -59,8 +73,19 @@ export function AddItem({ order, update, onClose }: OrderProps & { onClose: () =
                       unitPrice: fields.number('price'),
                       warrantyDays: fields.number('warrantyDays'),
                     };
-            await update(api.post(`/work-orders/${order.id}/items`, { ...item, ...common }));
+            const path = `/work-orders/${order.id}`;
+            const before = new Set(order.items.map((i) => i.id));
+            const added = await api.post<WorkOrder>(`${path}/items`, { ...item, ...common });
+            await update(Promise.resolve(added));
             onClose();
+            const itemId = added.items.find((i) => !before.has(i.id))?.id;
+            if (!photo || !itemId) return;
+            try {
+              await update(api.upload(`${path}/photos`, photoForm(photo, { itemId })));
+            } catch {
+              // The item is with the customer already, so only the photo is left to do.
+              toast('البند اتبعت، بس الصورة ما اترفعتش. ضيفها من جدول البنود.', true);
+            }
           }}
         >
           {kind === 'PART' && part && (
@@ -103,6 +128,9 @@ export function AddItem({ order, update, onClose }: OrderProps & { onClose: () =
             </>
           )}
           <Area label="السبب (العميل بيشوفه)" name="reason" rows={2} maxLength={500} />
+          {isOn('item_photos') && (
+            <PhotoPicker label="صورة القطعة التالفة (العميل بيشوفها جنب السعر)" onPick={setPhoto} />
+          )}
           {warranties.length > 0 && (
             <Select
               label="تحت ضمان قديم؟ لو اخترته السعر هيبقى صفر"

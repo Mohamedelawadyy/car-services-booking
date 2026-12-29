@@ -2,20 +2,20 @@
 
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { query } from '@/lib/api';
+import { api, query } from '@/lib/api';
 import { formatPhone } from '@/lib/format';
 import { useSession } from '@/lib/session-context';
 import type { Customer, InvoiceSummary } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import { AddVehicleDialog } from '@/ui/customer-picker';
 import { InvoiceTable } from '@/ui/invoice-table';
-import { Code, Empty, Facts, Loaded, Page, Tabs, Tag } from '@/ui/kit';
+import { Act, Code, Empty, Facts, Loaded, Page, Tabs, Tag } from '@/ui/kit';
 import { NewTicket } from '@/ui/new-ticket';
 import { Car } from './car';
 
 export default function CustomerPage() {
   const { id } = useParams<{ id: string }>();
-  const { canSomewhere } = useSession();
+  const { canSomewhere, isOn } = useSession();
   const customer = useApi<Customer>(`/customers/${id}`);
   const invoices = useApi<InvoiceSummary[]>(
     canSomewhere('invoices.view') ? `/invoices${query({ customerId: id })}` : null,
@@ -67,6 +67,36 @@ export default function CustomerPage() {
                         <Tag
                           of={c.emailVerified ? ['متأكد', 'good'] : ['لسه ما اتأكدش', 'quiet']}
                         />
+                      </span>
+                    ),
+                  ],
+                  [
+                    'العروض',
+                    isOn('campaigns') && (
+                      <span className="row">
+                        <Tag
+                          of={c.marketing ? ['موافق يستقبلها', 'good'] : ['ما وافقش', 'quiet']}
+                        />
+                        {canSomewhere('bookings.manage') && (
+                          <Act
+                            className="link"
+                            confirm={
+                              c.marketing
+                                ? 'العميل طلب يوقف العروض؟'
+                                : 'العميل قالك إنه موافق يستقبل عروض؟ اسمك هيتسجل مع الموافقة.'
+                            }
+                            run={async () => {
+                              await customer.mutate(
+                                api.put<Customer>(`/customers/${c.id}/marketing`, {
+                                  agreed: !c.marketing,
+                                }),
+                                { revalidate: false },
+                              );
+                            }}
+                          >
+                            {c.marketing ? 'وقفها' : 'سجل موافقته'}
+                          </Act>
+                        )}
                       </span>
                     ),
                   ],

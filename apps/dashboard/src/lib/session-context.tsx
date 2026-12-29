@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import type { Branch, Me, Permission } from './types';
+import type { Branch, Feature, Me, Permission } from './types';
 
 export interface Session {
   me: Me;
@@ -13,6 +13,10 @@ export interface Session {
   can: (permission: Permission) => boolean;
   /** In at least one branch. */
   canSomewhere: (permission: Permission) => boolean;
+  /** In every branch, for what belongs to the whole center. */
+  canEverywhere: (permission: Permission) => boolean;
+  /** Whether this center switched a part of the system on. */
+  isOn: (feature: Feature) => boolean;
 }
 
 export const SessionContext = createContext<Session | null>(null);
@@ -29,3 +33,6 @@ export const allows = (me: Me, permission: Permission, branchId?: string): boole
       (!branchId || a.branchId === null || a.branchId === branchId) &&
       a.permissions.includes(permission),
   );
+
+export const allowsEverywhere = (me: Me, permission: Permission): boolean =>
+  me.access.some((a) => a.branchId === null && a.permissions.includes(permission));

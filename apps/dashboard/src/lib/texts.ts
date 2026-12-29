@@ -1,6 +1,10 @@
 import type {
   Approval,
   BookingStatus,
+  CallOutcome,
+  Campaign,
+  DamagePlace,
+  Feature,
   ItemKind,
   OtpMethod,
   PaymentMethod,
@@ -84,6 +88,8 @@ export const permissionText: Record<Permission, string> = {
   'work_orders.view': 'يشوف كل أوامر الشغل',
   'work_orders.update': 'يشتغل على أمر الشغل',
   'customers.view': 'يشوف العملاء والعربيات',
+  'customers.follow_up': 'يشوف قوايم العملاء ويكلمهم (كل الفروع)',
+  'campaigns.manage': 'يبعت الحملات والاستدعاء (كل الفروع)',
   'vehicles.change_identity': 'يغير الشاسيه والموتور والمالك',
   'stock.view': 'يشوف المخزن',
   'stock.move': 'يصرف ويستلم ويحول',
@@ -98,6 +104,56 @@ export const permissionText: Record<Permission, string> = {
   'catalog.manage': 'يعدل الخدمات والأسعار',
   'settings.manage': 'يعدل الفروع والإعدادات',
   'staff.manage': 'يعدل المستخدمين والأدوار',
+};
+
+/** What each optional part does, for the settings. */
+export const featureText: Record<Feature, [string, string]> = {
+  check_in: [
+    'فحص الاستلام',
+    'الاستقبال يسجل خدوش العربية والبنزين والحاجات اللي فيها بالصور، والعميل يوافق عليها من الأبلكيشن. الشغل ما يبدأش قبل تسجيل الفحص.',
+  ],
+  item_photos: [
+    'صورة مع كل طلب موافقة',
+    'الفني يصور القطعة التالفة، والعميل يشوف الصورة جنب سعرها قبل ما يوافق.',
+  ],
+  declined_follow_up: [
+    'متابعة الشغل المرفوض',
+    'الأبلكيشن يفكر العميل مرة واحدة بالبند اللي رفضه، لو لسه ما اتعملش.',
+  ],
+  campaigns: [
+    'استهداف العملاء والحملات',
+    'قوايم عملاء بالفلاتر، وتسجيل المكالمات، ورسايل وعروض للي وافقوا يستقبلوها.',
+  ],
+  recalls: [
+    'حملات الاستدعاء',
+    'لو الشركة طلبت موديل يرجع لإصلاح مجاني، النظام يبلغ أصحابه ويتابع مين اتصلح.',
+  ],
+  documents: [
+    'تذكير الرخصة والتأمين',
+    'العميل يكتب التواريخ في الأبلكيشن، ويوصله تنبيه قبلها بشهر وبأسبوع.',
+  ],
+};
+export const damagePlace: Record<DamagePlace, string> = {
+  FRONT: 'قدام',
+  BACK: 'ورا',
+  RIGHT: 'الجنب اليمين',
+  LEFT: 'الجنب الشمال',
+  ROOF: 'السقف',
+  GLASS: 'الإزاز',
+  WHEELS: 'الجنوط والكاوتش',
+  INTERIOR: 'من جوه',
+};
+export const callOutcome: Record<CallOutcome, [string, Tone]> = {
+  WILL_BOOK: ['هيحجز', 'good'],
+  NO_ANSWER: ['ما ردش', 'warn'],
+  NOT_INTERESTED: ['مش مهتم', 'quiet'],
+  WRONG_NUMBER: ['رقم غلط', 'bad'],
+  OTHER: ['غير كده', 'quiet'],
+};
+export const campaignStatus: Record<Campaign['status'], [string, Tone]> = {
+  DRAFT: ['لسه ما اتبعتتش', 'warn'],
+  RUNNING: ['شغالة لوحدها', 'good'],
+  ENDED: ['خلصت', 'quiet'],
 };
 
 const errors: Record<string, string> = {
@@ -191,6 +247,17 @@ const errors: Record<string, string> = {
   wrong_code: 'الكود غلط أو مدته خلصت.',
   wait_to_resend: 'استنى دقيقة قبل ما تبعت كود تاني.',
   too_many_codes: 'اتبعت أكواد كتير. جرب بعد شوية.',
+  feature_off: 'الميزة دي مقفولة من الإعدادات.',
+  inspection_first: 'سجل فحص الاستلام الأول.',
+  inspection_changed: 'الفحص اتعدل. حدّث الصفحة.',
+  inspection_agreed: 'العميل وافق على الفحص، فما ينفعش يتعدل.',
+  recall_not_free: 'خدمة الاستدعاء لازم يكون سعرها صفر. ضيفها من صفحة الخدمات.',
+  recall_not_open: 'الاستدعاء ده مش مفتوح على العربية دي.',
+  recall_done: 'الاستدعاء ده متسجل في أمر الشغل خلاص.',
+  offer_gone: 'العرض ده خلص أو اتستخدم.',
+  already_sent: 'الحملة دي اتبعتت قبل كده.',
+  not_running: 'الحملة دي مش شغالة.',
+  nobody_to_reach: 'مفيش عميل هتوصله الرسالة. راجع الفلاتر، ومين وافق يستقبل عروض.',
   invalid_period: 'اختار فترة صحيحة، لحد سنة.',
 };
 export const errorText = (code: string): string => errors[code] ?? 'العملية ما تمتش. جرب تاني.';

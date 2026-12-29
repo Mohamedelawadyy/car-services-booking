@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { api, query } from '@/lib/api';
 import { formatPhone, formatTime } from '@/lib/format';
 import { useSession } from '@/lib/session-context';
 import { approval, bookingStatus, itemKind } from '@/lib/texts';
-import type { Person, WorkOrder } from '@/lib/types';
+import type { Person, Photo, WorkOrder } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import {
   Act,
@@ -25,7 +25,9 @@ import {
   useToast,
   messageOf,
 } from '@/ui/kit';
+import { PhotoButton } from '@/ui/photo-button';
 import { AddItem } from './add-item';
+import { CheckIn } from './check-in';
 import { Desk } from './desk';
 
 /** What the page's parts share. Every change answers with the whole order. */
@@ -53,7 +55,7 @@ const stepOf: Partial<Record<WorkOrder['status'], number>> = {
 };
 
 function Order({ order, update }: OrderProps) {
-  const { me } = useSession();
+  const { me, isOn } = useSession();
   const [adding, setAdding] = useState(false);
   const can = (permission: Parameters<ReturnType<typeof useSession>['can']>[0]) =>
     me.access.some(
@@ -77,7 +79,12 @@ function Order({ order, update }: OrderProps) {
         <>
           <Tag of={bookingStatus[order.status]} />
           {works && order.status === 'ARRIVED' && (
-            <Act run={() => update(api.post(`${path}/start`))}>ابدأ الشغل</Act>
+            <Act
+              disabled={isOn('check_in') && !order.inspection}
+              run={() => update(api.post(`${path}/start`))}
+            >
+              ابدأ الشغل
+            </Act>
           )}
           {works && (order.status === 'IN_SERVICE' || order.status === 'AWAITING_APPROVAL') && (
             <Act disabled={pending} run={() => update(api.post(`${path}/ready`))}>
@@ -100,6 +107,23 @@ function Order({ order, update }: OrderProps) {
       </ol>
       <div className="cols">
         <div className="stack">
+          {order.recalls.map((recall) => (
+            <section key={recall.id} className="card alert row sp">
+              <div>
+                <h2>استدعاء من الشركة: {recall.titleAr}</h2>
+                <p>{recall.bodyAr}</p>
+              </div>
+              {works && !order.invoice && (
+                <Act
+                  confirm="الإصلاح ده اتعمل؟ هيتسجل في تاريخ العربية من غير تكلفة على العميل."
+                  run={() => update(api.post(`${path}/recalls/${recall.id}`))}
+                >
+                  الإصلاح اتعمل
+                </Act>
+              )}
+            </section>
+          ))}
+          <CheckIn order={order} update={update} works={works} desk={desk} />
           <section className="card list">
             <div className="row sp" style={{ padding: '10px 12px' }}>
               <h2>البنود</h2>
@@ -176,7 +200,7 @@ function Order({ order, update }: OrderProps) {
 }
 
 function Items({ order, update, desk, works }: OrderProps & { desk: boolean; works: boolean }) {
-  const { can } = useSession();
+  const { can, isOn } = useSession();
   const path = `/work-orders/${order.id}`;
   const decide = (itemId: string, approve: boolean) =>
     update(api.post(`${path}/decisions`, { decisions: [{ itemId, approve }] }));
@@ -205,6 +229,17 @@ function Items({ order, update, desk, works }: OrderProps & { desk: boolean; wor
                   `، ${item.issued >= item.quantity ? 'اتصرفت من المخزن' : item.reserved > 0 ? 'محجوزة في المخزن' : 'مستنية المخزن'}`}
               </div>
               {item.reason && <div className="small">{item.reason}</div>}
+              <PhotoStrip order={order} update={update} photos={item.photos} works={works} small />
+              {works && isOn('item_photos') && item.approval === 'PENDING' && (
+                <PhotoButton
+                  className="link small"
+                  path={`${path}/photos`}
+                  fields={{ itemId: item.id }}
+                  onDone={update}
+                >
+                  {item.photos.length ? 'صورة كمان' : 'صور القطعة للعميل'}
+                </PhotoButton>
+              )}
             </td>
             <td className="n">{item.quantity}</td>
             <td>
@@ -253,6 +288,16 @@ function Items({ order, update, desk, works }: OrderProps & { desk: boolean; wor
         ))}
       </tbody>
       <tfoot>
+        {order.offer && (
+          <tr>
+            <td colSpan={2}>
+              خصم عرض {order.offer.titleAr} ({order.offer.percent}%)
+            </td>
+            <td colSpan={3}>
+              <Money value={-order.offer.discount} />
+            </td>
+          </tr>
+        )}
         <tr>
           <td colSpan={2}>
             <b>إجمالي اللي اتوافق عليه</b>
@@ -302,49 +347,51 @@ function ReturnPart({ order, update, item }: OrderProps & { item: WorkOrder['ite
   );
 }
 
+/** Photos that open in full. A wrong one can be taken off. */
+export function PhotoStrip({
+  order,
+  update,
+  photos,
+  works,
+  small,
+}: OrderProps & { photos: Photo[]; works: boolean; small?: boolean }) {
+  if (photos.length === 0) return null;
+  return (
+    <div className={small ? 'photos few' : 'photos'}>
+      {photos.map((photo) => {
+        const path = `/work-orders/${order.id}/photos/${photo.id}`;
+        return (
+          <div key={photo.id}>
+            <a href={`/api${path}`} target="_blank">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api${path}`} alt={photo.caption || 'صورة من الصيانة'} loading="lazy" />
+            </a>
+            <span className="small">{photo.caption}</span>
+            {works && (
+              <Act
+                className="link small"
+                confirm="الصورة هتتشال من عند العميل كمان."
+                run={() => update(api.delete<WorkOrder>(path))}
+              >
+                شيلها
+              </Act>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Photos({ order, update, works }: OrderProps & { works: boolean }) {
-  const toast = useToast();
-  const input = useRef<HTMLInputElement>(null);
   const [caption, setCaption] = useState('');
-  const [busy, setBusy] = useState(false);
-  const send = async (file: File) => {
-    const form = new FormData();
-    form.set('caption', caption);
-    form.set('file', file);
-    setBusy(true);
-    try {
-      await update(api.upload(`/work-orders/${order.id}/photos`, form));
-      setCaption('');
-    } catch (error) {
-      toast(messageOf(error), true);
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <section className="card stack">
-      <h2>الصور</h2>
-      {order.photos.length > 0 ? (
-        <div className="photos">
-          {order.photos.map((photo) => (
-            <a
-              key={photo.id}
-              href={`/api/work-orders/${order.id}/photos/${photo.id}`}
-              target="_blank"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`/api/work-orders/${order.id}/photos/${photo.id}`}
-                alt={photo.caption || 'صورة من الصيانة'}
-                loading="lazy"
-              />
-              {photo.caption}
-            </a>
-          ))}
-        </div>
-      ) : (
+      <h2>صور الزيارة</h2>
+      {order.photos.length === 0 && (
         <p className="mute">مفيش صور. صورة القطعة التالفة بتساعد العميل يوافق.</p>
       )}
+      <PhotoStrip order={order} update={update} photos={order.photos} works={works} />
       {works && (
         <div className="row" style={{ alignItems: 'end' }}>
           <Field
@@ -353,26 +400,17 @@ function Photos({ order, update, works }: OrderProps & { works: boolean }) {
             maxLength={200}
             onChange={(event) => setCaption(event.target.value)}
           />
-          <input
-            ref={input}
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) void send(file);
-            }}
-          />
-          <button
-            type="button"
+          <PhotoButton<WorkOrder>
             className="btn o"
-            disabled={busy}
-            onClick={() => input.current?.click()}
+            path={`/work-orders/${order.id}/photos`}
+            fields={{ caption }}
+            onDone={async (change) => {
+              await update(change);
+              setCaption('');
+            }}
           >
-            {busy ? 'بيترفع…' : 'إضافة صورة'}
-          </button>
+            إضافة صورة
+          </PhotoButton>
         </div>
       )}
     </section>

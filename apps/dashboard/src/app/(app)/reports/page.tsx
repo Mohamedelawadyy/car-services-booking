@@ -2,11 +2,15 @@
 
 import { useState } from 'react';
 import { query } from '@/lib/api';
-import { toCsv } from '@/lib/csv';
+import { downloadCsv } from '@/lib/download';
 import { formatMoney, formatNumber, localDay } from '@/lib/format';
 import type { Report } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
-import { Empty, Field, Loaded, Money, Page } from '@/ui/kit';
+import { useSession } from '@/lib/session-context';
+import { Empty, Field, Loaded, Money, Page, Tabs } from '@/ui/kit';
+import { Figure } from './figure';
+import { Profit } from './profit';
+import { SlowStock } from './slow-stock';
 
 type Row = Report['branches'][number];
 
@@ -24,57 +28,80 @@ const COLUMNS: [string, (row: Row) => string | number][] = [
 ];
 
 export default function Reports() {
+  const { canSomewhere } = useSession();
+  const [view, setView] = useState<'work' | 'profit' | 'slow'>('work');
   const [from, setFrom] = useState(() => `${localDay().slice(0, 8)}01`);
   const [to, setTo] = useState(() => localDay());
-  const report = useApi<Report>(`/reports${query({ from, to })}`);
-  const download = (data: Report) => {
-    const csv = toCsv([
-      COLUMNS.map(([name]) => name),
-      ...data.branches.map((row) => COLUMNS.map(([, read]) => read(row))),
-    ]);
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    link.download = `report-${from}-${to}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  };
   return (
     <Page
       title="التقارير"
       actions={
-        <>
-          <button
-            type="button"
-            className="btn o"
-            disabled={!report.data}
-            onClick={() => report.data && download(report.data)}
-          >
-            تنزيل (CSV)
-          </button>
-          <button type="button" className="btn o" onClick={() => print()}>
-            طباعة
-          </button>
-        </>
+        <button type="button" className="btn o" onClick={() => print()}>
+          طباعة
+        </button>
       }
     >
-      <div className="card row">
-        <Field
-          label="من"
-          type="date"
-          value={from}
-          max={to}
-          onChange={(e) => e.target.value && setFrom(e.target.value)}
+      {canSomewhere('stock.view_cost') && (
+        <Tabs
+          label="التقرير"
+          value={view}
+          onChange={setView}
+          options={[
+            ['work', 'الشغل والإيراد'],
+            ['profit', 'الأرباح'],
+            ['slow', 'القطع الراكدة'],
+          ]}
         />
-        <Field
-          label="لحد"
-          type="date"
-          value={to}
-          min={from}
-          onChange={(e) => e.target.value && setTo(e.target.value)}
-        />
-      </div>
-      <Loaded from={report}>{(data) => <Result data={data} />}</Loaded>
+      )}
+      {view !== 'slow' && (
+        <div className="card row">
+          <Field
+            label="من"
+            type="date"
+            value={from}
+            max={to}
+            onChange={(e) => e.target.value && setFrom(e.target.value)}
+          />
+          <Field
+            label="لحد"
+            type="date"
+            value={to}
+            min={from}
+            onChange={(e) => e.target.value && setTo(e.target.value)}
+          />
+        </div>
+      )}
+      {view === 'work' && <Work from={from} to={to} />}
+      {view === 'profit' && <Profit from={from} to={to} />}
+      {view === 'slow' && <SlowStock />}
     </Page>
+  );
+}
+
+function Work({ from, to }: { from: string; to: string }) {
+  const report = useApi<Report>(`/reports${query({ from, to })}`);
+  return (
+    <Loaded from={report}>
+      {(data) => (
+        <>
+          <Result data={data} />
+          <div>
+            <button
+              type="button"
+              className="btn o"
+              onClick={() =>
+                downloadCsv(`report-${from}-${to}`, [
+                  COLUMNS.map(([name]) => name),
+                  ...data.branches.map((row) => COLUMNS.map(([, read]) => read(row))),
+                ])
+              }
+            >
+              تنزيل (CSV)
+            </button>
+          </div>
+        </>
+      )}
+    </Loaded>
   );
 }
 
@@ -139,13 +166,6 @@ function Result({ data }: { data: Report }) {
     </>
   );
 }
-
-const Figure = ({ name, value }: { name: string; value: string }) => (
-  <div className="card">
-    <div className="mute">{name}</div>
-    <div className="figure n">{value}</div>
-  </div>
-);
 
 /** One measure, longest first, with its value beside each bar. */
 function Bars({

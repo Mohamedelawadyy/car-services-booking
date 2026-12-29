@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { clean, describeAudience } from '@/lib/audience';
 import { lanes, span } from '@/lib/board';
 import { toCsv } from '@/lib/csv';
 import {
@@ -103,4 +104,26 @@ it('explains every refusal that staff can meet', () => {
   const vague = errorText('no such code');
   const missing = [...codes].filter((c) => errorText(c) === vague && !customerOnly.includes(c));
   expect(missing).toEqual([]);
+});
+
+it('says in words who a campaign goes to', () => {
+  const names = {
+    models: new Map([['m1', 'Demo SUV']]),
+    branches: new Map([['b1', 'فرع مدينة نصر']]),
+    services: new Map([['s1', 'تغيير زيت']]),
+  };
+  expect(
+    describeAudience(
+      { modelIds: ['m1'], lastVisitFrom: 180, visitsFrom: 1, visitsTo: 1, skipBooked: true },
+      names,
+    ),
+  ).toEqual(['عربيته Demo SUV', 'عدد زياراته 1', 'ما جاش من 6 شهور', 'مش حاجز دلوقتي']);
+  expect(describeAudience({ notServiceId: 's1', spentFrom: 5000 }, names)).toEqual([
+    'عمره ما عمل تغيير زيت',
+    expect.stringContaining('أو أكتر'),
+  ]);
+  expect(describeAudience({}, names)).toEqual([]);
+  expect(clean({ modelIds: [], declined: false, starsTo: undefined, visitsTo: 0 })).toEqual({
+    visitsTo: 0,
+  });
 });

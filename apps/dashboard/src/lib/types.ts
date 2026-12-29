@@ -21,6 +21,8 @@ export type Permission =
   | 'work_orders.view'
   | 'work_orders.update'
   | 'customers.view'
+  | 'customers.follow_up'
+  | 'campaigns.manage'
   | 'vehicles.change_identity'
   | 'stock.view'
   | 'stock.move'
@@ -35,6 +37,10 @@ export type Permission =
   | 'catalog.manage'
   | 'settings.manage'
   | 'staff.manage';
+
+/** Parts of the system that each center switches on for itself. */
+export type Feature =
+  'check_in' | 'item_photos' | 'declined_follow_up' | 'campaigns' | 'recalls' | 'documents';
 
 export interface Named {
   id: string;
@@ -56,6 +62,7 @@ export interface Me extends Person {
   mustChangePassword: boolean;
   /** branchId null = every branch */
   access: { branchId: string | null; permissions: Permission[] }[];
+  features: Feature[];
 }
 
 export interface Branch extends Named {
@@ -91,6 +98,8 @@ export interface Vehicle {
   engineNumber: string | null;
   odometer: number;
   verified: boolean;
+  licenceEndsOn: string | null;
+  insuranceEndsOn: string | null;
 }
 export interface FullVehicle extends Vehicle {
   engines: {
@@ -106,6 +115,8 @@ export interface Customer extends Contact {
   phoneVerified: boolean;
   email: string | null;
   emailVerified: boolean;
+  /** Agreed to get offers. */
+  marketing: boolean;
   vehicles: FullVehicle[];
 }
 export interface History {
@@ -157,6 +168,22 @@ export interface Slot {
   startsAt: string;
   available: boolean;
 }
+export interface Photo {
+  id: string;
+  caption: string;
+}
+export type DamagePlace =
+  'FRONT' | 'BACK' | 'RIGHT' | 'LEFT' | 'ROOF' | 'GLASS' | 'WHEELS' | 'INTERIOR';
+export interface Inspection {
+  /** In eighths of a tank. */
+  fuel: number;
+  damages: { place: DamagePlace; note: string }[];
+  belongings: string;
+  confirmedAt: string | null;
+  /** At the desk instead of in the app. */
+  confirmedHere: boolean;
+  photos: Photo[];
+}
 export interface WorkOrder {
   id: string;
   number: number;
@@ -175,9 +202,15 @@ export interface WorkOrder {
     reserved: number;
     issued: number;
     unitCost?: number | null;
+    photos: Photo[];
+    recallId: string | null;
   })[];
   total: number;
-  photos: { id: string; caption: string }[];
+  /** From a campaign. It is already off the total. */
+  offer: { titleAr: string; percent: number; discount: number } | null;
+  photos: Photo[];
+  inspection: Inspection | null;
+  recalls: { id: string; titleAr: string; bodyAr: string }[];
   invoice: { id: string; number: string; balance: number } | null;
 }
 
@@ -336,6 +369,8 @@ export interface Business {
   vatRate: number;
   taxNumber: string | null;
   ticketReplyHours: number;
+  features: Feature[];
+  followUpDays: number;
 }
 export interface OtpSettings {
   primary: OtpMethod | null;
@@ -346,5 +381,136 @@ export interface OtpSettings {
     verifiedAt: string | null;
     config: Record<string, unknown> | null;
     pending: Record<string, unknown> | null;
+  }[];
+}
+
+/** Every filter narrows the list. */
+export interface Audience {
+  modelIds?: string[];
+  yearFrom?: number;
+  yearTo?: number;
+  odometerFrom?: number;
+  odometerTo?: number;
+  serviceDue?: boolean;
+  warrantyEndsWithin?: number;
+  branchIds?: string[];
+  visitsFrom?: number;
+  visitsTo?: number;
+  lastVisitFrom?: number;
+  lastVisitTo?: number;
+  didServiceId?: string;
+  notServiceId?: string;
+  declined?: boolean;
+  joinedWithin?: number;
+  spentFrom?: number;
+  spentTo?: number;
+  starsFrom?: number;
+  starsTo?: number;
+  notCalledFor?: number;
+  skipBooked?: boolean;
+}
+export type CallOutcome = 'WILL_BOOK' | 'NO_ANSWER' | 'NOT_INTERESTED' | 'WRONG_NUMBER' | 'OTHER';
+export interface AudiencePerson extends Contact {
+  agreed: boolean;
+  inApp: boolean;
+  spent: number;
+  stars: number | null;
+  cars: {
+    id: string;
+    plate: string;
+    model: string;
+    year: number;
+    odometer: number;
+    visits: number;
+    lastVisitAt: string | null;
+  }[];
+  lastCall: { at: string; outcome: CallOutcome; note: string; by: string } | null;
+}
+export interface AudienceResult {
+  total: number;
+  reachable: number;
+  notAgreed: number;
+  notInApp: number;
+  tooSoon: number;
+  people: AudiencePerson[];
+}
+export interface Campaign {
+  id: string;
+  name: string;
+  audience: Audience;
+  titleAr: string;
+  bodyAr: string;
+  offerPercent: number | null;
+  offerDays: number;
+  repeats: boolean;
+  repeatDays: number;
+  quietDays: number;
+  status: 'DRAFT' | 'RUNNING' | 'ENDED';
+  createdAt: string;
+  startedAt: string | null;
+  service: Named | null;
+  createdBy: string;
+  results: { sent: number; read: number; booked: number; revenue: number; offersUsed: number };
+}
+export interface Recall {
+  id: string;
+  titleAr: string;
+  bodyAr: string;
+  active: boolean;
+  createdAt: string;
+  yearFrom: number | null;
+  yearTo: number | null;
+  /** How many the maker listed. Zero means every car of the models. */
+  chassisNumbers: number;
+  models: { id: string; make: string; name: string }[];
+}
+export interface RecallSummary extends Recall {
+  cars: number;
+  fixed: number;
+}
+export interface FullRecall extends Recall {
+  vehicles: {
+    id: string;
+    plate: string;
+    chassisNumber: string;
+    model: string;
+    year: number;
+    customer: Contact | null;
+    told: boolean;
+    fixedAt: string | null;
+    bookedFor: string | null;
+  }[];
+}
+export interface ProfitReport {
+  branches: (Named & {
+    partsSales: number;
+    workSales: number;
+    discounts: number;
+    vat: number;
+    credited: number;
+    partsCost: number;
+    profit: number;
+  })[];
+  parts: {
+    sku: string;
+    nameAr: string;
+    quantity: number;
+    sales: number;
+    cost: number;
+    profit: number;
+  }[];
+}
+export interface SlowParts {
+  count: number;
+  value: number;
+  parts: {
+    partId: string;
+    sku: string;
+    nameAr: string;
+    warehouseAr: string;
+    onHand: number;
+    value: number;
+    lastOutAt: string | null;
+    since: string;
   }[];
 }

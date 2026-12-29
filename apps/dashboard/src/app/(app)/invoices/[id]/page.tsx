@@ -49,6 +49,9 @@ export default function InvoicePage() {
                     رجع فلوس للعميل
                   </button>
                 )}
+                <a className="btn o" href={`/api/invoices/${id}/pdf`} target="_blank">
+                  PDF
+                </a>
                 <button type="button" className="btn o" onClick={() => print()}>
                   طباعة
                 </button>

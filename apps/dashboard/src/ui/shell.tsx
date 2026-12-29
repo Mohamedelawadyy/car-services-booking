@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { pagesFor } from '@/lib/pages';
-import { allows, SessionContext } from '@/lib/session-context';
+import { allows, allowsEverywhere, SessionContext } from '@/lib/session-context';
 import type { Branch, Me } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import { Act, Icon, Loaded, ToastArea } from './kit';
@@ -103,6 +103,8 @@ function Frame({
               },
               can: (permission) => allows(me, permission, branch.id),
               canSomewhere: (permission) => allows(me, permission),
+              canEverywhere: (permission) => allowsEverywhere(me, permission),
+              isOn: (feature) => me.features.includes(feature),
             }}
           >
             {children}

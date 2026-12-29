@@ -5,10 +5,11 @@ import { api } from '@/lib/api';
 import type { Business } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import { Check, Field, Form, Loaded, NumberField, Page, Tabs, useToast } from '@/ui/kit';
+import { Extras } from './extras';
 import { CodeSettings } from './code-settings';
 
 export default function Settings() {
-  const [view, setView] = useState<'code' | 'business'>('code');
+  const [view, setView] = useState<'code' | 'business' | 'extras'>('code');
   return (
     <Page title="الإعدادات">
       <Tabs
@@ -18,9 +19,12 @@ export default function Settings() {
         options={[
           ['code', 'كود التأكيد'],
           ['business', 'بيانات المركز والفواتير'],
+          ['extras', 'الإضافات'],
         ]}
       />
-      {view === 'code' ? <CodeSettings /> : <BusinessSettings />}
+      {view === 'code' && <CodeSettings />}
+      {view === 'business' && <BusinessSettings />}
+      {view === 'extras' && <Extras />}
     </Page>
   );
 }

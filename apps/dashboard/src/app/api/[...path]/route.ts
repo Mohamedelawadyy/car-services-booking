@@ -56,11 +56,14 @@ async function pass(
       clearTokens(signedOut);
       return signedOut;
     }
+    // The name of a file, such as an invoice.
+    const name = result.headers.get('content-disposition');
     const response = new NextResponse(result.status === 204 ? null : result.body, {
       status: result.status,
       headers: {
         'content-type': result.headers.get('content-type') ?? 'application/json',
         'cache-control': 'private, no-store',
+        ...(name ? { 'content-disposition': name } : {}),
       },
     });
     if (tokens) setTokens(request, response, tokens);

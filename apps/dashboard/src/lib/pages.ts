@@ -1,5 +1,5 @@
-import { allows } from './session-context';
-import type { Me, Permission } from './types';
+import { allows, allowsEverywhere } from './session-context';
+import type { Feature, Me, Permission } from './types';
 
 export interface PageLink {
   path: string;
@@ -7,6 +7,10 @@ export interface PageLink {
   icon: string;
   /** One of these is enough. */
   needs: Permission[];
+  /** Belongs to the whole center, so one branch is not enough. */
+  everywhere?: boolean;
+  /** Hidden until the center switches it on. */
+  feature?: Feature;
 }
 
 /** The side menu. Someone who may see none of a page's data never sees its link. */
@@ -28,6 +32,22 @@ export const pages: PageLink[] = [
     title: 'العملاء والعربيات',
     icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c2.5.7 4 2.5 4 6',
     needs: ['customers.view'],
+  },
+  {
+    path: '/marketing',
+    title: 'التسويق والمتابعة',
+    icon: 'M4 10v4h3l8 4V6l-8 4zM18 9a4 4 0 0 1 0 6',
+    needs: ['customers.follow_up', 'campaigns.manage'],
+    everywhere: true,
+    feature: 'campaigns',
+  },
+  {
+    path: '/recalls',
+    title: 'الاستدعاء',
+    icon: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+    needs: ['campaigns.manage'],
+    everywhere: true,
+    feature: 'recalls',
   },
   {
     path: '/stock',
@@ -80,4 +100,8 @@ export const pages: PageLink[] = [
 ];
 
 export const pagesFor = (me: Me): PageLink[] =>
-  pages.filter((page) => page.needs.some((permission) => allows(me, permission)));
+  pages.filter(
+    ({ needs, everywhere, feature }) =>
+      (!feature || me.features.includes(feature)) &&
+      needs.some((p) => (everywhere ? allowsEverywhere(me, p) : allows(me, p))),
+  );
